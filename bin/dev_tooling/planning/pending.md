@@ -1,6 +1,6 @@
 # Planned work: `PENDING`
 
-Brought up to date: 2026-11-16.
+Brought up to date: 2026-11-28.
 
 The items of planned work that stand at `PENDING`: decided for, and
 something has to happen first. `Next` says what the item waits for.
@@ -27,6 +27,10 @@ give the notice. At the next major version they go.
 - Next: the next major version, which is at its conception
 - History:
   - 2026-11-11 PENDING. Decided with the deprecations, in 1.2.0.
+  - 2026-11-28 PENDING. Two spellings left the list: `int` of a
+    `KeeNum` member and such a member used as an index give the value
+    from 1.3.0, and no notice. The item at `UNDERWAY` under keenum has
+    it.
 
 ---
 

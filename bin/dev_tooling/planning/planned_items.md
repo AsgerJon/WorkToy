@@ -1,6 +1,6 @@
 # Planned work on worktoy
 
-Brought up to date: 2026-11-25.
+Brought up to date: 2026-11-28.
 
 Every piece of planned work is an item, from the first idea until it is
 released or rejected, and so is every release. The items are written by
@@ -18,7 +18,7 @@ file of the new one.
 | `REJECTED` | [rejected.md](rejected.md) | 1 |
 | `PENDING` | [pending.md](pending.md) | 6 |
 | `READY` | [ready.md](ready.md) | 2 |
-| `UNDERWAY` | [underway.md](underway.md) | 0 |
+| `UNDERWAY` | [underway.md](underway.md) | 1 |
 | `DEV` | [dev.md](dev.md) | 2 |
 | `RC` | [rc.md](rc.md) | 0 |
 | `LTS` | [lts.md](lts.md) | 5 |
@@ -108,7 +108,12 @@ Items: 1 at `UNDECIDED`.
 
 ### keenum
 
-Items: 3 at `UNDECIDED`, 1 at `PENDING`, 1 at `REJECTED`.
+`int` of a `KeeNum` member, and such a member used as an index, give
+the value from 1.3.0, where 1.2.0 had said they give the position
+through 1.x. The item stands at `UNDERWAY` and goes out with 1.3.0.
+
+Items: 3 at `UNDECIDED`, 1 at `PENDING`, 1 at `REJECTED`, 1 at
+`UNDERWAY`.
 
 ### ezdata
 

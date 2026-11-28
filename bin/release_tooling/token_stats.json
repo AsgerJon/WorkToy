@@ -1,5 +1,5 @@
 {
-  "cumulative": 25812271971,
+  "cumulative": 26487698583,
   "releases": [
     {
       "timestamp": "2026-06-14T09:21:17.632214Z",
@@ -35,6 +35,11 @@
       "timestamp": "2026-11-22T16:33:39.552561Z",
       "periodTokens": 231744732,
       "cumulative": 25812271971
+    },
+    {
+      "timestamp": "2026-11-28T21:27:56.303489Z",
+      "periodTokens": 675426612,
+      "cumulative": 26487698583
     }
   ]
 }

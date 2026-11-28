@@ -8,8 +8,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, overload
 
 from ..core import MetaType
-from ..utilities import textFmt
+from ..utilities import textFmt, typeCast
 from ..waitaminute import DeprecatedPromise
+from ..waitaminute.dispatch import TypeCastException
 from ..waitaminute.keenum import KeeResolveError, KeeWriteOnceError
 from . import Kee
 
@@ -77,9 +78,10 @@ class KeeBase(metaclass=MetaType):
 
   index : int
     Deprecated: the position of the member among those of the class that
-    declared it. Reading it, 'int(member)' and using the member as an
-    index give a 'DeprecatedPromise', since the position belongs to the
-    enumeration: 'Day[x]' gives the member at a position.
+    declared it. Reading it gives a 'DeprecatedPromise', since the
+    position belongs to the enumeration: 'Day[x]' gives the member at a
+    position. 'int(member)', and the member used as an index, go by the
+    value and not by the position; see '__int__' and '__index__'.
 
   value : Any
     The value the 'Kee' built.
@@ -218,21 +220,76 @@ class KeeBase(metaclass=MetaType):
 
   def __int__(self) -> int:
     """
-    'int(member)' gives the deprecated position, with a
-    'DeprecatedPromise'; see '_readIndex'.
+    A member stands for its value, so 'int(member)' must give the value
+    as an integer wherever the value is a whole number, as
+    'int(Size.LARGE)' gives 3 for a member holding 3. Where the member
+    stands in its class plays no part. A value that is no whole number
+    has no integer to give, and the conversion must then fail as Python
+    fails 'int' of an object that is no number, without truncating a
+    fraction or parsing a text on the way.
+
+    Implementation
+    --------------
+
+    'typeCast' decides, as for every conversion in the library: an
+    'int', a whole 'float' and a real, whole 'complex' convert, and
+    nothing else does. Its refusal is raised again as a 'TypeError'
+    naming the member. The result is made a plain 'int', which Python
+    asks of '__int__'.
+
+    Returns
+    -------
+
+    int
+      The value of the member as an integer.
+
+    Raises
+    ------
+
+    TypeError
+      The value is no whole number.
     """
-    info = textFmt(_POSITION)
-    DeprecatedPromise('worktoy.keenum.KeeBase.__int__', info).warn()
-    return self.__member_index__
+    try:
+      return int(typeCast(int, self.value))
+    except TypeCastException as typeCastException:
+      infoSpec = """Enumeration member '%s' converts to no 'int': its
+      value of type '%s' is no whole number!"""
+      info = infoSpec % (self, type(self.value).__name__)
+      raise TypeError(textFmt(info)) from typeCastException
 
   def __index__(self) -> int:
     """
-    A member used as an index, as in 'items[member]', gives the
-    deprecated position, with a 'DeprecatedPromise'; see '_readIndex'.
+    A member whose value is an integer must serve wherever Python takes
+    an integer without loss, as an index in 'items[member]' or a count
+    in 'range(member)', by that value. Python asks more of an index
+    than of 'int': a whole 'float' converts with 'int' and is still no
+    index, and the same must hold for a member holding one.
+
+    Implementation
+    --------------
+
+    A value that is an 'int' is returned as a plain 'int', which Python
+    asks of '__index__'; any other value raises 'TypeError'.
+
+    Returns
+    -------
+
+    int
+      The value of the member.
+
+    Raises
+    ------
+
+    TypeError
+      The value is no 'int'.
     """
-    info = textFmt(_POSITION)
-    DeprecatedPromise('worktoy.keenum.KeeBase.__index__', info).warn()
-    return self.__member_index__
+    value = self.value
+    if isinstance(value, int):
+      return int(value)
+    infoSpec = """Enumeration member '%s' serves as no index: its value
+    of type '%s' is no 'int'!"""
+    info = infoSpec % (self, type(value).__name__)
+    raise TypeError(textFmt(info))
 
   def __hash__(self) -> int:
     """

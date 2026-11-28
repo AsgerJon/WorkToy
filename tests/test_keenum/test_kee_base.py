@@ -41,10 +41,6 @@ class TestKeeBase(KeenumTest):
     self.assertIs(member.valueType, str)
     self.assertIs(member.kee, WeekDay.__namespace__.__enumeration_members__
                   ['WEDNESDAY'])
-    with self.assertWarns(DeprecatedPromise):
-      self.assertEqual(int(member), 2)
-    with self.assertWarns(DeprecatedPromise):
-      self.assertEqual(['a', 'b', 'c'][member], 'c')
 
   def test_frozen(self) -> None:
     member = WeekDay.MONDAY

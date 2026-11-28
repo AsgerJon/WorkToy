@@ -12,11 +12,13 @@ have to write them, and no object is made of a class while anything is
 left to write. An overloaded name is abstract one signature at a time,
 which Python's `abc` cannot ask for. It also promises three behaviours
 1.2.3 already had, and sets the manual right where it said otherwise.
-Everything in this release is new: nothing that worked in 1.2.3 behaves
-differently. It was built test first. The suite passes on every Python
-from 3.7 to 3.15, with every statement and branch covered on 3.15, and
-every file whose code changed since 1.2.3 was mutation tested after its
-last change.
+One thing that worked in 1.2.3 behaves differently, and comes with an
+apology: `int` of a `KeeNum` member, and such a member used as an
+index, give the value of the member where they gave its position.
+Everything else in this release is new. It was built test first. The
+suite passes on every Python from 3.7 to 3.15, with every statement and
+branch covered on 3.15, and every file whose code changed since 1.2.3
+was mutation tested after its last change.
 
 ### Abstract classes
 
@@ -169,9 +171,61 @@ Three things worked this way in 1.2.3 without being promised. From
 - `README.md` shows abstract classes, an overloaded name demanding
   several signatures included, and the manual's copy of it follows.
 
+### `int` of a `KeeNum` member is its value, with an apology
+
+Asked for a number, a member answered with where it stands in its
+class, not with what it holds: `int(member)` gave the position, and so
+did a member used as an index. Both go by the value now:
+
+    class Rank(KeeNum):
+      LOW = Kee[int](2)
+      HIGH = Kee[int](5)
+
+    int(Rank.HIGH)         # 5, where 1.2.3 gave 1
+    'abcdefg'[Rank.HIGH]   # 'f', where 1.2.3 gave 'b'
+
+- `int(member)` gives the value where the value is a whole number: an
+  `int`, a whole `float` such as `2.0`, or a real, whole `complex`.
+  `typeCast` decides, as for every conversion in worktoy, so `0.5` is
+  not truncated and the text `'7'` is not parsed.
+- A member whose value is an `int` serves as an index, in
+  `items[member]`, in `range(member)` and wherever else Python takes an
+  integer without loss. A member holding `2.0` converts with `int` and
+  is still no index, as Python's own `2.0` is none.
+- A member holding anything else raises `TypeError`, as Python raises
+  it for `int` of an object that is no number. In 1.2.3 every member
+  converted, whatever it held.
+- Neither gives a deprecation notice any longer.
+
+An apology is owed for this, and here it is. 1.2.0 deprecated the
+`index` of a member, named `int(member)` and a member used as an index
+with it, and said of each that it "works as it did through the 1.x
+releases". For those two, that word is broken in this release, one
+minor release after it was given. It is broken silently: a program that
+went on using `int(member)` as a position, as it was told it could
+until the next major update, gets another number from 1.3.0, or a
+`TypeError`, and nothing warns it beforehand. That is exactly what a
+deprecation exists to prevent, and it should not have been said of a
+conversion that answered the wrong question. worktoy begs the
+forgiveness of every project that took 1.2.0 at its word. The broken
+word is written up in `design/confessions`.
+
+What still holds: `member.index` gives the position through 1.x, with
+its notice, as 1.2.0 said, and the class answers a position as before,
+`Rank[1]`. The members of a `KeeFlags` class and a `Kee` are as they
+were: `int` of either still gives the deprecated mask or position, with
+its notice.
+
 ### Different from 1.2.3, and to know
 
-- Nothing that worked in 1.2.3 behaves differently.
+- `int` of a `KeeNum` member, and such a member used as an index, give
+  the value and not the position, and raise `TypeError` where the value
+  is no whole number, or no `int` for an index. Nothing else that
+  worked in 1.2.3 behaves differently.
+- From Python 3.8 on, Python itself falls back on the index of an
+  object for `float()` and `complex()`, so those follow: `float` of a
+  member holding an `int` is that number, where 1.2.3 gave the
+  position, and `float` of any other member raises `TypeError`.
 - `ABCMeta` is worktoy's own and no relative of Python's `abc.ABCMeta`,
   which it is named after. A metaclass based on `BaseMeta` and
   `abc.ABCMeta` works as before.

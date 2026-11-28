@@ -29,14 +29,17 @@ the order of their masks."""
 
 class TestKeeIndexDeprecation(KeenumTest):
   """
-  The 'index' of a member is deprecated, and with it 'int(member)', a
-  member used as an index, and the 'index' and 'int()' of a 'Kee'. Each
-  still answers as before, and gives a 'DeprecatedPromise' at the line
-  that asked. The same holds for the members of a flags class, whose
-  index is the bit mask in the class that built the member. Building,
-  resolving and iterating an enumeration or a flags class gives no
-  notice. The tests pin each notice, its feature, its text and its
-  line, and the silence of the work of the classes themselves.
+  The 'index' of a member is deprecated, and with it the 'index' and
+  'int()' of a 'Kee'. Each still answers as before, and gives a
+  'DeprecatedPromise' at the line that asked. The same holds for the
+  members of a flags class, whose index is the bit mask in the class
+  that built the member, and for 'int()' of such a member and its use
+  as an index. 'int()' of a member of an enumeration, and its use as an
+  index, go by the value and give no notice; 'TestKeeBaseInt' has
+  those. Building, resolving and iterating an enumeration or a flags
+  class gives no notice. The tests pin each notice, its feature, its
+  text and its line, and the silence of the work of the classes
+  themselves.
   """
 
   def assertNotice(self, log: list, feature: str, text: str) -> None:
@@ -60,22 +63,6 @@ class TestKeeIndexDeprecation(KeenumTest):
     expected = """Deprecation alert: 'worktoy.keenum.KeeBase.index' is no
     longer a promised feature beginning with the next major update."""
     self.assertIn(str.join(' ', expected.split()), str(log[0].message))
-
-  def test_member_int(self) -> None:
-    with warnings.catch_warnings(record=True) as log:
-      warnings.simplefilter('always')
-      self.line = sys._getframe().f_lineno + 1
-      index = int(WeekDay.WEDNESDAY)
-    self.assertEqual(index, 2)
-    self.assertNotice(log, 'worktoy.keenum.KeeBase.__int__', MEMBER)
-
-  def test_member_as_an_index(self) -> None:
-    with warnings.catch_warnings(record=True) as log:
-      warnings.simplefilter('always')
-      self.line = sys._getframe().f_lineno + 1
-      letter = ['a', 'b', 'c'][WeekDay.WEDNESDAY]
-    self.assertEqual(letter, 'c')
-    self.assertNotice(log, 'worktoy.keenum.KeeBase.__index__', MEMBER)
 
   def test_kee_index(self) -> None:
     kee = Kee[int](1)

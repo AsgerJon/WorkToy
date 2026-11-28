@@ -1894,7 +1894,7 @@ Contents:
 5. Enumerations in boxes, and `KeeBox`
 6. Flags: `KeeFlags`
 7. A metaclass of your own
-8. Deprecated and taken back in 1.2.0
+8. Deprecated and taken back
 
 
 ### 1. Declaring an enumeration
@@ -2260,11 +2260,11 @@ descriptor methods: `GET`, `SET` and `DELETE`, holding `'__get__'`,
 `'__set__'` and `'__delete__'`.
 
 
-### 8. Deprecated and taken back in 1.2.0
+### 8. Deprecated and taken back
 
-Deprecated: each works as it did through 1.x, gives a deprecation
-notice, a `FutureWarning`, at the line that uses it, and is no longer
-promised from the next major update.
+Deprecated in 1.2.0: each works as it did through 1.x, gives a
+deprecation notice, a `FutureWarning`, at the line that uses it, and is
+no longer promised from the next major update.
 
 - `index` on a member, of `KeeNum` and of `KeeFlags`. An index is a
   position in a class, and a member is one object shared by its
@@ -2283,6 +2283,13 @@ no longer true in 1.2.0. Nothing is promised in their place.
   of related flags classes held different values.
 - A flags subclass holds members of its own for the flags of its base.
   The members are still equal and hash alike.
+
+Taken back as well: said in 1.2.0, and no longer true in 1.3.0. Nothing
+is promised in its place.
+
+- `int(member)` and a member used as an index give the position of a
+  `KeeNum` member through 1.x. Both were deprecated together with
+  `index`, and neither gives the position any more.
 - `~` of `NULL` gives the member with every flag. `NULL` stands for no
   flag in every flags class alike, so it cannot say whose flags it
   lacks.

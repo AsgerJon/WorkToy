@@ -16,7 +16,8 @@ the heading of its area.
 ### Release 1.3.0
 
 The next minor release, which the author proposed on 2026-11-22 for
-abstract classes. It carries the item under abstract classes below.
+abstract classes. It carries the item under abstract classes below,
+and the item under keenum in `underway.md`, added on 2026-11-28.
 
 - Status: DEV
 - Level: minor
