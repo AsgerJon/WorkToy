@@ -29,8 +29,7 @@ give the notice. At the next major version they go.
   - 2026-11-11 PENDING. Decided with the deprecations, in 1.2.0.
   - 2026-11-28 PENDING. Two spellings left the list: `int` of a
     `KeeNum` member and such a member used as an index give the value
-    from 1.3.0, and no notice. The item at `UNDERWAY` under keenum has
-    it.
+    from 1.3.0, and no notice. The item at `DEV` under keenum has it.
 
 ---
 

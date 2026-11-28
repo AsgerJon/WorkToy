@@ -1,6 +1,6 @@
 # Planned work: `DEV`
 
-Brought up to date: 2026-11-22.
+Brought up to date: 2026-11-28.
 
 The items of planned work that stand at `DEV`: published in a dev build.
 
@@ -17,7 +17,7 @@ the heading of its area.
 
 The next minor release, which the author proposed on 2026-11-22 for
 abstract classes. It carries the item under abstract classes below,
-and the item under keenum in `underway.md`, added on 2026-11-28.
+and the item under keenum below it, added on 2026-11-28.
 
 - Status: DEV
 - Level: minor
@@ -40,6 +40,11 @@ and the item under keenum in `underway.md`, added on 2026-11-28.
     checked from PyPI: both files against their hashes, the wheel
     against the source, and the suite, the design tests and the manual
     against the wheel on Python 3.15, 3.11 and 3.7.
+  - 2026-11-28 DEV. The item under keenum joined it, and the safety of
+    `minor-dev` was armed on the author's word, though a further dev
+    press needs none.
+  - 2026-11-28 DEV. `1.3.0-dev2` was published by `minor-dev` and
+    checked from PyPI as `1.3.0-dev0` was.
 
 ## Abstract classes
 
@@ -86,3 +91,31 @@ cannot ask for, since such a name holds a dispatcher in every class.
   - 2026-11-22 DEV. `ABCObject` added on the author's word, the base of
     the classes `ABCMeta` builds, as `BaseObject` is of the others. It
     is in the tree and goes out with the next dev build.
+
+## keenum
+
+---
+
+### Make `int` of a `KeeNum` member give its value
+
+`int(member)` gave the position of the member in its class, and so did
+a member used as an index. Both go by the value: `int(member)` gives it
+where it is a whole number, as `typeCast` decides, a member whose value
+is an `int` serves as an index, and any other member raises
+`TypeError`. Neither gives a deprecation notice any longer. 1.2.0 had
+deprecated both together with `index` and said they work through 1.x,
+so the change breaks that word in a minor release: the changelog of
+1.3.0 apologizes for it, and `design/confessions` holds the confession.
+`member.index` is as it was, and so are `int` of a `KeeFlags` member
+and of a `Kee`.
+
+- Status: DEV
+- Level: minor
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-11-28 UNDERWAY. The author asked for it and had it built the
+    same day, tests first, with the changelog section, the confession
+    and a Cosmic Ray sweep of `worktoy.keenum`.
+  - 2026-11-28 DEV. Published in `1.3.0-dev2`.

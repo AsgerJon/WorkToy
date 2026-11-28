@@ -18,8 +18,8 @@ file of the new one.
 | `REJECTED` | [rejected.md](rejected.md) | 1 |
 | `PENDING` | [pending.md](pending.md) | 6 |
 | `READY` | [ready.md](ready.md) | 2 |
-| `UNDERWAY` | [underway.md](underway.md) | 1 |
-| `DEV` | [dev.md](dev.md) | 2 |
+| `UNDERWAY` | [underway.md](underway.md) | 0 |
+| `DEV` | [dev.md](dev.md) | 3 |
 | `RC` | [rc.md](rc.md) | 0 |
 | `LTS` | [lts.md](lts.md) | 5 |
 
@@ -55,8 +55,9 @@ Items: 1 at `LTS`.
 ### The release of 1.3.0
 
 The next minor release, which the author proposed on 2026-11-22 for
-abstract classes. `1.3.0-dev0` was published on 2026-11-22, and the
-level of the cycle is locked at minor.
+abstract classes. `1.3.0-dev0` was published on 2026-11-22 and
+`1.3.0-dev2` on 2026-11-28, and the level of the cycle is locked at
+minor.
 
 Items: 1 at `DEV`.
 
@@ -110,10 +111,10 @@ Items: 1 at `UNDECIDED`.
 
 `int` of a `KeeNum` member, and such a member used as an index, give
 the value from 1.3.0, where 1.2.0 had said they give the position
-through 1.x. The item stands at `UNDERWAY` and goes out with 1.3.0.
+through 1.x. The item was published in `1.3.0-dev2` and moves with the
+release of 1.3.0.
 
-Items: 3 at `UNDECIDED`, 1 at `PENDING`, 1 at `REJECTED`, 1 at
-`UNDERWAY`.
+Items: 3 at `UNDECIDED`, 1 at `PENDING`, 1 at `REJECTED`, 1 at `DEV`.
 
 ### ezdata
 
