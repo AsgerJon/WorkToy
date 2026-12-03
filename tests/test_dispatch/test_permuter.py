@@ -5,7 +5,8 @@ TestPermuter tests 'Permuter' from 'worktoy.dispatch'.
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
-from types import FunctionType
+from collections.abc import Callable
+from functools import partial
 
 from worktoy.dispatch import Permuter
 from worktoy.utilities.combinatorics import Arrangement
@@ -74,15 +75,31 @@ class TestPermuter(DispatchTest):
     self.assertIn("at most one 'Arrangement'", str(context.exception))
     with self.assertRaises(ValueError) as context:
       Permuter(_triple, _triple)
-    self.assertIn("at most one 'FunctionType'", str(context.exception))
+    self.assertIn("at most one callable", str(context.exception))
     with self.assertRaises(TypeException) as context:
       Permuter(5)
     self.assertEqual(context.exception.varName, 'arg')
     self.assertEqual(context.exception.actualObject, 5)
     self.assertIs(context.exception.actualType, int)
     self.assertEqual(context.exception.expectedTypes,
-                     (Arrangement, FunctionType))
-    self.assertIn("'Arrangement' or 'function'", str(context.exception))
+                     (Arrangement, Callable))
+    self.assertIn("'Arrangement' or 'Callable'", str(context.exception))
+
+  def test_holds_any_callable(self) -> None:
+    class Joiner:
+      def __call__(self, a: int, b: int) -> tuple:
+        return a, b
+
+    swap = Arrangement(('a', 'b'), (1, 0))
+    joiner = Joiner()
+    headed = partial(_triple, 'A')
+    for held in (divmod, headed, joiner):
+      with self.subTest(held=type(held).__name__):
+        self.assertIs(Permuter(held, swap).__wrapped__, held)
+        self.assertIs(Permuter(swap, held).__wrapped__, held)
+    self.assertEqual(Permuter(divmod, swap)(3, 17), (5, 2))
+    self.assertEqual(Permuter(headed, swap)('C', 'B'), ('A', 'B', 'C'))
+    self.assertEqual(Permuter(joiner, swap)(2, 1), (1, 2))
 
   def test_missing_pieces(self) -> None:
     with self.assertRaises(MissingVariable) as context:
@@ -110,10 +127,11 @@ class TestPermuter(DispatchTest):
     permuter.setArrangement(self._cycle())
     with self.assertRaises(WriteOnceError) as context:
       permuter.setArrangement(self._cycle())
-    self.assertIs(context.exception.desc, permuter)
+    self.assertIs(context.exception.desc, Permuter.arrangement)
     self.assertEqual(context.exception.oldValue, self._cycle())
     self.assertEqual(context.exception.newValue, self._cycle())
     self.assertIn('write-once', str(context.exception))
+    self.assertIn("'Permuter.arrangement'", str(context.exception))
 
   def test_operators(self) -> None:
     arrangement = self._cycle()

@@ -33,14 +33,14 @@ class ControlSpace(dict):
   --------------
 
   'MetaFlow.__prepare__' creates the namespace. '__setitem__' admits the
-  names in '__white_list__' ('__str__', '__repr__' and the names the
-  interpreter writes, such as '__classcell__'), and any dunder name
-  'Exception' holds as an attribute that is not callable, such as
-  '__module__', '__qualname__' and '__doc__'. Every other name raises
-  'ControlClassError', 'args' among them, which 'Exception' holds as
-  data and which would be state. The body of the root signal, declared with
-  '_root=True', is not checked. 'MetaType' writes '__namespace__' into
-  the class past '__setitem__', as for every class it builds.
+  names in '__white_list__': '__str__', '__repr__', and the names the
+  interpreter writes into a class body, as '__module__', '__qualname__',
+  '__doc__' and '__classcell__'. Every other name raises
+  'ControlClassError', 'args' and '__cause__' among them, which
+  'Exception' holds as data and which would be state. The body of the
+  root signal, declared with '_root=True', is not checked. 'MetaType'
+  writes '__namespace__' into the class past '__setitem__', as for every
+  class it builds.
 
   Attributes
   ----------
@@ -56,9 +56,13 @@ class ControlSpace(dict):
     Whether the body is that of the root signal.
   """
 
-  #  The interpreter binds '__classcell__' when a method uses 'super()',
-  #  and '__classdictcell__' as well from Python 3.14.
+  #  The interpreter binds '__module__' and '__qualname__' in every class
+  #  body, '__doc__' for a docstring, '__classcell__' when a method uses
+  #  'super()', and '__classdictcell__' as well from Python 3.14.
   __white_list__ = (
+    '__module__',
+    '__qualname__',
+    '__doc__',
     '__firstlineno__',
     '__str__',
     '__repr__',
@@ -87,15 +91,5 @@ class ControlSpace(dict):
     if key in self._getWhiteList():
       return dict.__setitem__(self, key, value)
     if not maybe(self.__is_root__, False):
-      try:
-        existing = getattr(Exception, key)
-      except AttributeError:
-        raise ControlClassError(self, key)
-      else:
-        if callable(existing):
-          raise ControlClassError(self, key)
-        if not (key.startswith('__') and key.endswith('__')):
-          #  This branch is reached by the following:
-          #  - 'args', the one plain name 'Exception' holds as data
-          raise ControlClassError(self, key)
+      raise ControlClassError(self, key)
     return dict.__setitem__(self, key, value)

@@ -21,11 +21,11 @@ class PromiseBaseObject(TestCase):
   it, such as 'threading.Thread', is initialized as in a plain class. A base
   built by 'abc.ABCMeta', such as 'abc.ABC', beside 'BaseObject' raises
   Python's metaclass conflict, while a metaclass based on both, 'class
-  ABCBaseMeta(BaseMeta, ABCMeta)', builds the class with its abstract methods
-  and its overloads. Under such a metaclass 'abc' asks '__subclasshook__' as
-  well, so a hook refusing subclasses returns 'NotImplemented' when it does
-  not refuse. Source: the docstrings of 'BaseObject', 'BaseMeta' and the
-  'mcls' package.
+  ABCBaseMeta(BaseMeta, abc.ABCMeta)', builds the class with its abstract
+  methods and its overloads. Under such a metaclass 'abc' asks
+  '__subclasshook__' as well, so a hook refusing subclasses returns
+  'NotImplemented' when it does not refuse. Source: the docstrings of
+  'BaseObject', 'BaseMeta' and the 'mcls' package.
   """
 
   def test_base_after(self) -> None:

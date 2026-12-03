@@ -1111,8 +1111,9 @@ the complex `2+0j`, so the `complex` declaration takes it, although the
 ```
 
 In steps 3 and 4 the inherited declarations come first, the farthest
-base first and the class's own last, the opposite of step 2. So a
-subclass never takes over a call its base already took by a conversion:
+base first and the class's own last, the opposite of step 2. So within
+one step a subclass does not take over a call its base already took by
+a conversion:
 
 ```
 >>> class Dial(BaseObject):
@@ -1131,7 +1132,9 @@ subclass never takes over a call its base already took by a conversion:
 Within each of the two steps, the signatures of `overload.flex` over
 more than three classes come after all the others, and those ending in
 `ARGS` after those, so there a plain signature of a subclass does come
-before such a signature of its base.
+before such a signature of its base. And step 3 is asked of every class
+before step 4, so a subclass taking a call by widening takes it from a
+base that took it by narrowing.
 
 
 ### 4. Several signatures, any order, a tail, a fallback

@@ -4,7 +4,7 @@ This changelog covers stable releases. Development ('-dev') and release
 candidate ('-rc') builds are not logged on their own; their changes are
 rolled into the release they lead up to.
 
-## [1.3.0] - 2026 November 22
+## [1.3.0] - 2026 December 3
 
 This release adds abstract classes. A class based on the new
 `ABCObject` declares methods with `@abstract`, the classes based on it
@@ -12,10 +12,12 @@ have to write them, and no object is made of a class while anything is
 left to write. An overloaded name is abstract one signature at a time,
 which Python's `abc` cannot ask for. It also promises three behaviours
 1.2.3 already had, and sets the manual right where it said otherwise.
-One thing that worked in 1.2.3 behaves differently, and comes with an
+Two things that worked in 1.2.3 behave differently. One comes with an
 apology: `int` of a `KeeNum` member, and such a member used as an
-index, give the value of the member where they gave its position.
-Everything else in this release is new. It was built test first. The
+index, give the value of the member where they gave its position. The
+other is the body of a control-flow signal, which no longer takes a
+name such as `__cause__`. Everything else in this release is new. It
+was built test first. The
 suite passes on every Python from 3.7 to 3.15, with every statement and
 branch covered on 3.15, and every file whose code changed since 1.2.3
 was mutation tested after its last change.
@@ -121,9 +123,13 @@ Three things worked this way in 1.2.3 without being promised. From
   take the call as instances before an exact match it inherits.
   Conversion is two steps: a number is widened first, `int` to `float`
   to `complex`, and narrowed, as `2.0` to the `int` `2`, only after.
-  In both steps the declarations of the bases are asked before the
-  class's own, so a subclass never takes over a call its base took by a
-  conversion:
+  Within each step the declarations of the bases are asked before the
+  class's own, the plain signatures before the flexible ones and those
+  ending in `ARGS`, so within one step a subclass does not take over a
+  call its base took by a signature of the same sort. The first step
+  is asked of every class before the second, so a declaration taking a
+  call by widening comes before one that would take it by narrowing,
+  that of a base included:
 
       class Widen(BaseObject):
 
@@ -216,12 +222,44 @@ its notice, as 1.2.0 said, and the class answers a position as before,
 were: `int` of either still gives the deprecated mask or position, with
 its notice.
 
+### Three smaller fixes
+
+- `overload.flex` of two or three classes takes any callable, as
+  `overload(...)` and `overload.flex` of four or more classes already
+  did: a function, a builtin, a `functools.partial` or an object with a
+  `__call__`. In 1.2.3 it refused everything but a function written
+  with `def`, in words about an `Arrangement` the class body never
+  wrote. A `Permuter` holds any callable that is no `Arrangement`, as a
+  `CallMeMaybe` does.
+
+      class Tagger(BaseObject):
+        tag = staticmethod(overload.flex(str, int)(partial(tagged, 'T')))
+
+      Tagger.tag(1, 'a')   # tagged('T', 'a', 1)
+
+- The body of a control-flow signal holds a docstring and, if it
+  likes, `__str__` and `__repr__`, and nothing else, as the manual
+  says. 1.2.3 also took every dunder that `Exception` holds as data,
+  so `__cause__ = None` in the body of a signal passed. Such a name is
+  refused with `ControlClassError` now, as `seconds = 3` always was.
+- Setting the arrangement of a `Permuter` a second time raises
+  `WriteOnceError` naming `Permuter.arrangement`, where the text read
+  `Unknown.Unknown`. The `desc` of that exception is the descriptor
+  `Permuter.arrangement`, and no longer the `Permuter`.
+
 ### Different from 1.2.3, and to know
 
 - `int` of a `KeeNum` member, and such a member used as an index, give
   the value and not the position, and raise `TypeError` where the value
-  is no whole number, or no `int` for an index. Nothing else that
+  is no whole number, or no `int` for an index.
+- The body of a control-flow signal binding a dunder that `Exception`
+  holds as data, as `__cause__`, `__context__` or `__traceback__`, or
+  one that every class has, as `__mro__` or `__name__`, raises
+  `ControlClassError`, where it built in 1.2.3. Nothing else that
   worked in 1.2.3 behaves differently.
+- `Permuter(5)` is refused as before, and its `TypeException` now lists
+  `Arrangement` and `Callable` as what it takes, where it listed
+  `Arrangement` and `function`.
 - From Python 3.8 on, Python itself falls back on the index of an
   object for `float()` and `complex()`, so those follow: `float` of a
   member holding an `int` is that number, where 1.2.3 gave the

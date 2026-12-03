@@ -583,8 +583,6 @@ class overload:  # NOQA
           #    order of its arguments needs restoring
           load = function
         else:
-          if TYPE_CHECKING:  # pragma: no cover, no mutate
-            assert isinstance(function, FunctionType)
           load = PermuterMethod(function, arrangement)
         self._addSigFunc(sig, load)
       #  A decorator stacked above registers the function itself, not the

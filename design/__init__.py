@@ -5,9 +5,9 @@ as tests, in three packages, and as a manual. 'design.promises' holds
 what 'worktoy' owes those projects, 'design.refusals' the mistakes it
 refuses, and 'design.confessions' the promises it made and could not
 keep. The file 'manual.md' describes the same design in prose, in one
-document: how the design is to be read, then a part for each package
-of 'worktoy', what works and what is refused described together, with
-every example checked. The tests in 'tests' are what 'worktoy' holds
+document: a part for each package of 'worktoy', what works and what is
+refused described together, with every example checked, and last how
+the design is to be read. The tests in 'tests' are what 'worktoy' holds
 itself to internally; the design is what it tells the projects built
 on it.
 """

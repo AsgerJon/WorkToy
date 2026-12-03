@@ -6,6 +6,7 @@ TestOverloadDecorators tests the decorators of 'overload' from
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
+from functools import partial
 from types import FunctionType
 
 from worktoy.core.sentinels import ARGS, DELETED
@@ -172,6 +173,26 @@ class TestOverloadDecorators(DispatchTest):
     stacked = overload(float)(record)
     self.assertIs(stacked, record)
     self.assertIs(dict([*record])[TypeSig(float)], _pair)
+
+  def test_flex_of_few_classes_takes_any_callable(self) -> None:
+    class Pairer:
+      def __call__(self, receiver: object, a: str, b: int) -> tuple:
+        return a, b
+
+    for held in (getattr, partial(_pair), Pairer()):
+      with self.subTest(held=type(held).__name__):
+        record = overload.flex(str, int)(held)
+        pairs = [*record]
+        self.assertEqual([sig for sig, _ in pairs],
+                         [TypeSig(str, int), TypeSig(int, str)])
+        for _, load in pairs:
+          self.assertIsInstance(load, PermuterMethod)
+          self.assertIs(load.__wrapped__, held)
+        self.assertIs(record._getLatestFunc(), held)
+    record = overload.flex(str, int)(partial(_pair))
+    self.assertEqual([*record][1][1](None, 1, 'a'), ('a', 1))
+    record = overload.flex(str, int)(Pairer())
+    self.assertEqual([*record][1][1](None, 1, 'a'), ('a', 1))
 
   def test_flex_of_many_classes_registers_once(self) -> None:
     record = overload.flex(str, int, float, bytes)(_quad)

@@ -6,7 +6,7 @@ wrapped function.
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
-from types import FunctionType as Func
+from collections.abc import Callable
 from typing import TYPE_CHECKING, overload
 
 from ..utilities import textFmt, QuickDesc
@@ -37,8 +37,10 @@ class Permuter(CallMeMaybe):
   the arguments in the order of 'arrangement.values', and
   'arrangement.restoreFrom' puts them back in the order of
   'arrangement.items', the order of the parameters. Keywords pass
-  unchanged. The constructor takes a plain function and an arrangement,
-  each optional, positionally and in either order. 'p << arrangement'
+  unchanged. The constructor takes a callable and an arrangement, each
+  optional, positionally and in either order; the callable is anything
+  that can be called and is no 'Arrangement', as a function, a builtin
+  or a 'functools.partial'. 'p << arrangement'
   and 'arrangement >> p' give a new 'Permuter' over the same function,
   and 'p <<= arrangement' sets the arrangement once in place.
 
@@ -96,7 +98,8 @@ class Permuter(CallMeMaybe):
     if not isinstance(arrangement, Arrangement):
       raise TypeException('arrangement', arrangement, Arrangement)
     if self.__arg_arrangement__ is not None:
-      raise WriteOnceError(self, self.__arg_arrangement__, arrangement)
+      desc = type(self).arrangement
+      raise WriteOnceError(desc, self.__arg_arrangement__, arrangement)
     self.__arg_arrangement__ = arrangement
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -107,13 +110,13 @@ class Permuter(CallMeMaybe):
   @overload
   def __init__(self, ) -> None: ...
   @overload
-  def __init__(self, func: Func) -> None: ...
+  def __init__(self, func: Callable) -> None: ...
   @overload
   def __init__(self, arrangement: Arrangement) -> None: ...
   @overload
-  def __init__(self, func: Func, arrangement: Arrangement) -> None: ...
+  def __init__(self, func: Callable, arrangement: Arrangement) -> None: ...
   @overload
-  def __init__(self, arrangement: Arrangement, func: Func) -> None: ...
+  def __init__(self, arrangement: Arrangement, func: Callable) -> None: ...
   # @formatter:on
 
   def __init__(self, *args) -> None:
@@ -139,12 +142,12 @@ class Permuter(CallMeMaybe):
           argStr: str = str(arg)
           info: str = infoSpec % (clsName, arrStr, argStr)
           raise ValueError(textFmt(info))
-      elif isinstance(arg, Func):
+      elif callable(arg):
         if _func is None:
           _func = arg
         else:
-          infoSpec = """'%s' constructor expects at most one
-          'FunctionType' object, but received:
+          infoSpec = """'%s' constructor expects at most one callable,
+          but received:
           <br><tab>%s<br><tab>%s"""
           clsName: str = type(self).__name__
           funcStr: str = str(_func)
@@ -152,7 +155,7 @@ class Permuter(CallMeMaybe):
           info: str = infoSpec % (clsName, funcStr, argStr)
           raise ValueError(textFmt(info))
       else:
-        raise TypeException('arg', arg, Arrangement, Func)
+        raise TypeException('arg', arg, Arrangement, Callable)
     super().__init__(_func)
     if _arrangement is not None:
       self.setArrangement(_arrangement)

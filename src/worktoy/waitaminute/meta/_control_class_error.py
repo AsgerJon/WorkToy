@@ -22,11 +22,10 @@ class ControlClassError(WorkToyException, TypeError):
   """
   ControlClassError is raised when a 'ControlFlow' subclass defines a
   disallowed attribute. Only '__str__' and '__repr__' may be defined in
-  the class body; the dunders '__firstlineno__',
-  '__static_attributes__', '__classcell__' and '__classdictcell__' are
-  also permitted, and so is any name 'Exception' holds as an attribute
-  that is not callable, such as '__doc__' and '__module__'. Any other
-  attribute raises this exception. It subclasses 'TypeError'; the
+  the class body; the names the interpreter writes there are permitted
+  as well: '__module__', '__qualname__', '__doc__', '__firstlineno__',
+  '__static_attributes__', '__classcell__' and '__classdictcell__'. Any
+  other attribute raises this exception. It subclasses 'TypeError'; the
   signals it guards live in 'worktoy.core.control_flow'.
   """
 

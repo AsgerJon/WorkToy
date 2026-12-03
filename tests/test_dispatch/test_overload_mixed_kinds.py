@@ -6,6 +6,7 @@ kinds of method: bound methods, classmethods and staticmethods.
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
+from functools import partial
 from types import MethodType, FunctionType
 
 from worktoy.core.sentinels import THIS, ARGS
@@ -935,6 +936,17 @@ class TestOverloadMixedKinds(DispatchTest):
     self.assertEqual(Both().f(1), ('bound', 1))
     self.assertEqual(Both().f('s'), ('bound in Both', 's'))
     self.assertEqual(Both.f('s'), ('static', 's'))
+
+  def test_static_flex_over_a_partial(self) -> None:
+    def tagged(prefix: str, label: str, count: int) -> tuple:
+      return prefix, label, count
+
+    class Tagger(BaseObject):
+      tag = staticmethod(overload.flex(str, int)(partial(tagged, 'T')))
+
+    self.assertEqual(Tagger.tag('a', 1), ('T', 'a', 1))
+    self.assertEqual(Tagger.tag(1, 'a'), ('T', 'a', 1))
+    self.assertEqual(Tagger().tag(2, 'b'), ('T', 'b', 2))
 
   def test_function_kind_by_hand(self) -> None:
     dispatcher = Dispatcher()

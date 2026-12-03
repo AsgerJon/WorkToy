@@ -15,16 +15,18 @@ class TestControlSpace(CoreTest):
   A signal is used by its type alone, so a signal body defining methods
   or state is a mistake that should fail at the line making it.
   'ControlSpace' is the namespace of a signal body: it admits the names
-  on its white list and the data attributes 'Exception' holds, and
-  refuses the rest with 'ControlClassError', except in the body of the
-  root. The tests pin each of these.
+  on its white list, which are '__str__', '__repr__' and the names the
+  interpreter writes into a class body, and refuses the rest with
+  'ControlClassError', except in the body of the root. The tests pin
+  each of these.
   """
 
   def test_white_list(self) -> None:
     names = ControlSpace._getWhiteList()
     self.assertEqual(names, ControlSpace.__white_list__)
     for name in ('__str__', '__repr__', '__classcell__', '__classdictcell__',
-                 '__firstlineno__', '__static_attributes__'):
+                 '__firstlineno__', '__static_attributes__', '__module__',
+                 '__qualname__', '__doc__'):
       with self.subTest(name=name):
         self.assertIn(name, names)
 
@@ -44,7 +46,7 @@ class TestControlSpace(CoreTest):
       space[name] = name
     self.assertEqual(len(space), len(ControlSpace._getWhiteList()))
 
-  def test_data_names_of_exception_admitted(self) -> None:
+  def test_names_the_interpreter_writes_admitted(self) -> None:
     space = ControlSpace(MetaFlow, 'Sig', (ControlFlow,))
     for name in ('__module__', '__qualname__', '__doc__'):
       with self.subTest(name=name):
@@ -53,10 +55,13 @@ class TestControlSpace(CoreTest):
 
   def test_other_names_refused(self) -> None:
     space = ControlSpace(MetaFlow, 'Sig', (ControlFlow,))
-    #  'args' is the one plain name 'Exception' holds as data: bound in
-    #  a signal body it would be state the signal carries.
+    #  'args', '__cause__' and the like are data 'Exception' holds: bound
+    #  in a signal body they would be state the signal carries. '__mro__',
+    #  '__name__' and '__dict__' are what a class has, not what its body
+    #  writes.
     names = ('method', 'value', '__init__', 'with_traceback', '__slots__',
-             'args')
+             'args', '__cause__', '__context__', '__traceback__',
+             '__suppress_context__', '__mro__', '__name__', '__dict__')
     for name in names:
       with self.subTest(name=name):
         with self.assertRaises(ControlClassError) as context:

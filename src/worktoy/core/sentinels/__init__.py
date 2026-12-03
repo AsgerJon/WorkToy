@@ -19,7 +19,7 @@ Contents:
   - THIS: Placeholder for the enclosing class, used from within a class
   body. In a deferred 'AttriBox' argument it is replaced by the
   'instance' passed to '__get__'; in an '@overload' signature it stands
-  for the class itself, matching instances of it (like 'typing.Self').
+  for the class itself, matching instances of it.
   'THIS[Parent].name' is a deferred reference to the descriptor 'name'
   that 'Parent' holds, as the class being built will hold it, so
   '@THIS[Parent].name.onGet' in the body of a subclass of 'Parent'
