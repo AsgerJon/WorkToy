@@ -1,6 +1,6 @@
 # Planned work on worktoy
 
-Brought up to date: 2026-11-28.
+Brought up to date: 2026-12-04.
 
 Every piece of planned work is an item, from the first idea until it is
 released or rejected, and so is every release. The items are written by

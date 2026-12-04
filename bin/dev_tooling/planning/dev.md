@@ -1,6 +1,6 @@
 # Planned work: `DEV`
 
-Brought up to date: 2026-11-28.
+Brought up to date: 2026-12-04.
 
 The items of planned work that stand at `DEV`: published in a dev build.
 
@@ -45,6 +45,13 @@ and the item under keenum below it, added on 2026-11-28.
     press needs none.
   - 2026-11-28 DEV. `1.3.0-dev2` was published by `minor-dev` and
     checked from PyPI as `1.3.0-dev0` was.
+  - 2026-12-03 DEV. Three small faults a review of the non-leaf core
+    found were fixed, in `overload.flex`, the body of a control-flow
+    signal and the `WriteOnceError` of a `Permuter`, and five texts
+    corrected. `1.3.0-dev3` was published by `minor-dev` and checked
+    from PyPI on every Python from 3.7 to 3.15.
+  - 2026-12-04 DEV. The docstring of `Clause` in `worktoy.lorem_ipsum`
+    says when a short count is refused. No code changed.
 
 ## Abstract classes
 

@@ -44,8 +44,10 @@ class Clause(BaseGenerator):
   cached until 'clear'. The lengths come from 'stochWord.partitionSpaced'
   over the count plus one, less the lead-in words and their separators,
   so the words joined by single spaces meet the count; a clause that is
-  not first refuses a count below the shortest word with 'ValueError',
-  and a count no run of the words adds up to is refused the same way. A
+  not first refuses a count below the shortest word with 'ValueError'
+  when its text is first laid out, since the first-word flag may still
+  change until then, and a count no run of the words adds up to is
+  refused the same way. A
   first clause too short for the lead-in, a space and one word of its
   list takes its words from '_placeholderWords': as much of the lead-in
   as fits ahead of three dots, and dots for the rest ('Lorem ipsum....'

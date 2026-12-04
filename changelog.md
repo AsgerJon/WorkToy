@@ -4,7 +4,7 @@ This changelog covers stable releases. Development ('-dev') and release
 candidate ('-rc') builds are not logged on their own; their changes are
 rolled into the release they lead up to.
 
-## [1.3.0] - 2026 December 3
+## [1.3.0] - 2026 December 4
 
 This release adds abstract classes. A class based on the new
 `ABCObject` declares methods with `@abstract`, the classes based on it
@@ -176,6 +176,11 @@ Three things worked this way in 1.2.3 without being promised. From
   the manual that rendered broken.
 - `README.md` shows abstract classes, an overloaded name demanding
   several signatures included, and the manual's copy of it follows.
+- One docstring follows the manual: that of `Clause` in
+  `worktoy.lorem_ipsum` now says when a clause that is not first
+  refuses a count below its shortest word, which is as its text is
+  first laid out and not as the clause is made, since `Clause.first`
+  sets the first-word flag only after that.
 
 ### `int` of a `KeeNum` member is its value, with an apology
 
