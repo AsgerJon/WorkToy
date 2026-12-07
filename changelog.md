@@ -123,6 +123,10 @@ stands in a class body for a class of that name made later:
   `SomeMeta` or a metaclass based on it. While there is none, it gives a
   placeholder class, the same one for every `WAIT` of the name through
   that metaclass, which `@overload` takes as any class.
+- A class is known by its full path, its module and its name, and a
+  name in `WAIT` matches every class whose path ends with it after a
+  dot. Two packages may each have a `Node`: `WAIT['graph.Node']` names
+  the one of `graph` alone, where `WAIT['Node']` would match both.
 - Until the class is made, a signature naming the placeholder takes no
   call, since nothing can be an object of a class that does not exist.
 - As the class is made, it takes the place of the placeholder in every
@@ -134,14 +138,16 @@ stands in a class body for a class of that name made later:
   it, and the classes built on it are held to it, before the class is
   made and after.
 - A name a `WAIT` names belongs to one class of the family. A second
-  class statement at the name is refused with `DuplicateLateClass`, a
-  `TypeError`, before its body runs, and so is a `WAIT` at a name two
-  classes of the family have already. A name no `WAIT` names is left
+  class statement matching the name is refused with
+  `DuplicateLateClass`, a `TypeError`, as its body binds `__module__`,
+  before any line of it runs, and so is a `WAIT` at a name that matches
+  two classes of the family already. A name no `WAIT` names is left
   alone. A program that needs several classes of one name writes a
   metaclass of its own.
 - `getLateName` of the metaclass gives the name a class goes by, from
-  its class statement line: the name of the statement, unless a
-  metaclass based on `BaseMeta` says otherwise. `getWaiting` names what
+  its class statement line, to which its module is joined: the name of
+  the statement, unless a metaclass based on `BaseMeta` says
+  otherwise. `getWaiting` names what
   is waited for and not made, and `getLates` gives the classes that were
   waited for and came.
 

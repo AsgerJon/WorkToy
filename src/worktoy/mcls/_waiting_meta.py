@@ -29,17 +29,18 @@ class _WaitingMeta(MetaType, metaclass=MetaType):
   --------------
 
   The placeholder is a class of this metaclass, named as the class it
-  stands for, so the label of a requirement at it reads as the real one
-  will. It refuses to be called with 'IllegalInstantiation', no object
-  is an instance of it, and no class but itself a subclass. It keeps the
-  name, the metaclass the 'WAIT' was read through, the class once it is
-  made, and the classes whose signatures name it.
+  stands for, the last part of a dotted name, so the label of a
+  requirement at it reads as the real one will. It refuses to be called
+  with 'IllegalInstantiation', no object is an instance of it, and no
+  class but itself a subclass. It keeps the name as the 'WAIT' wrote it,
+  the metaclass the 'WAIT' was read through, the class once it is made,
+  and the classes whose signatures name it.
 
   Attributes
   ----------
 
   __late_name__ : str
-    The name of the class waited for.
+    The name of the class waited for, as the 'WAIT' wrote it.
 
   __late_scope__ : type
     The metaclass the 'WAIT' was read through.
@@ -77,8 +78,9 @@ class _WaitingMeta(MetaType, metaclass=MetaType):
     _WaitingMeta
       A new placeholder class.
     """
-    space = {'__module__': scope.__module__, '__qualname__': lateName}
-    placeholder = mcls(lateName, (), space)
+    shortName = lateName.rpartition('.')[2]
+    space = {'__module__': scope.__module__, '__qualname__': shortName}
+    placeholder = mcls(shortName, (), space)
     type.__setattr__(placeholder, '__late_name__', lateName)
     type.__setattr__(placeholder, '__late_scope__', scope)
     type.__setattr__(placeholder, '__waiting_classes__', [])

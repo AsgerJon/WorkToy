@@ -38,15 +38,20 @@ class WaitDesc:
   'BaseMeta' holds the descriptor at 'WAIT', and a read gives it bound
   to the metaclass read through: 'BaseMeta' for 'BaseMeta.WAIT', a
   metaclass based on it for its own, and the metaclass of a class for a
-  read through that class. 'WAIT[name]' gives the class of the name made
-  by that metaclass or one based on it, and while there is none, a
-  placeholder, the same for every 'WAIT' of the name through that
-  metaclass. A signature naming the placeholder takes no call, since
-  nothing is an instance of it; when the class is made, it takes the
-  place of the placeholder in every signature naming it, in the waiting
-  classes and the classes built on them. From the first 'WAIT' on, the
-  name belongs to one class of the family, and a second is refused with
-  'DuplicateLateClass'.
+  read through that class. A class is known by its full path, its
+  module and the name it goes by, and a name in 'WAIT' matches every
+  class whose path ends with it after a dot: 'WAIT['Node']' matches the
+  'Node' of 'graph' and that of 'shapes', 'WAIT['graph.Node']' the first
+  alone. 'WAIT[name]' gives the class the name matches, made by that
+  metaclass or one based on it, and while there is none, a placeholder,
+  the same for every 'WAIT' of the name through that metaclass. A
+  signature naming the placeholder takes no call, since nothing is an
+  instance of it; when the class is made, it takes the place of the
+  placeholder in every signature naming it, in the waiting classes and
+  the classes built on them. From the first 'WAIT' on, the
+  name belongs to one class of the family, and a second class matching
+  it is refused with 'DuplicateLateClass', and so is a 'WAIT' at a name
+  that matches two classes already.
 
   Attributes
   ----------
@@ -81,7 +86,8 @@ class WaitDesc:
     ----------
 
     lateName : str
-      The name the class goes by; see 'BaseMeta.getLateName'.
+      The name the class goes by, or the end of its full path, as
+      'graph.Node'; see 'BaseMeta.getLateName'.
 
     Returns
     -------

@@ -23,8 +23,10 @@ in a class body for the class of that name made later by the metaclass
 or one based on it, as a placeholder class until it is made; the class
 then takes its place in every signature naming it, and an abstract
 overload at such a signature is required from the end of its body. A
-second class at a waited name is refused with `DuplicateLateClass`
-before its body runs, by `LateClassGuard`. It costs a process-wide
+dotted name, as `WAIT['graph.Node']`, names the class of one package
+where two packages each have one of the name. A second class matching a
+waited name is refused with `DuplicateLateClass` before its body runs,
+by `LateClassGuard`. It costs a process-wide
 record of the classes `BaseMeta` makes, by name, held weakly, and two
 hooks more on `BaseSpace`.
 
@@ -39,4 +41,5 @@ hooks more on `BaseSpace`.
     author: its abstract overloads naming a class made later were held
     to nothing. The author ruled that `WAIT` moves into worktoy and laid
     out its rules; built the same day on the branch `late-classes`,
-    tests first, and swept by Cosmic Ray.
+    tests first, and swept by Cosmic Ray. Dotted names came the same
+    day, on the author's word, swept again.

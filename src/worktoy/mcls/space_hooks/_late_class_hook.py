@@ -29,13 +29,14 @@ class LateClassHook(AbstractSpaceHook):
   --------------
 
   'newClassPhase' hands the new class to the registry of late classes,
-  which refuses it with 'DuplicateLateClass' when another class of a
-  waited name was made since its guard passed, notes it under the name
-  it goes by, notes it with each placeholder its own signatures name, and
-  settles each placeholder of its name read through a metaclass of its
-  family: the class takes the place of the placeholder in the signatures
-  of the waiting classes, and every dispatcher sharing them is compiled
-  again at its next call.
+  with its full path, its module and the name it goes by. The registry
+  refuses it with 'DuplicateLateClass' when another class matching a
+  waited name was made since its guard passed, notes it under its path,
+  notes it with each placeholder its own signatures name, and settles
+  each placeholder whose name its path matches, read through a
+  metaclass of its family: the class takes the place of the placeholder
+  in the signatures of the waiting classes, and every dispatcher sharing
+  them is compiled again at its next call.
   """
 
   def newClassPhase(self, cls: Any) -> Any:
@@ -51,7 +52,7 @@ class LateClassHook(AbstractSpaceHook):
     space = self.space
     mcls = space.getMetaclass()
     name = space.getClassName()
-    kwargs = space.getKwargs()
-    lateName = _LateRegistry.lateNameOf(mcls, name, **kwargs)
-    _LateRegistry.noteClass(cls, lateName, space)
+    module = cls.__module__
+    path = _LateRegistry.pathOf(mcls, module, name, **space.getKwargs())
+    _LateRegistry.noteClass(cls, path, space)
     return cls

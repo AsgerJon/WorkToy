@@ -19,10 +19,10 @@ class TestLateClassGuard(MclsTest):
   """
   A name some 'WAIT' names belongs to one class of the family of the
   metaclass the 'WAIT' was read through. A second class statement at the
-  name is refused with 'DuplicateLateClass' before its body runs, by the
-  'preparePhase' of 'LateClassGuard', whatever '__prepare__' the
-  metaclass writes; a 'WAIT' for a name two classes have already is
-  refused at the subscript. A name no 'WAIT' names is free, and so is
+  name is refused with 'DuplicateLateClass' before its body runs, by
+  'LateClassGuard' at the binding of '__module__', whatever
+  '__prepare__' the metaclass writes; a 'WAIT' for a name two classes
+  have already is refused at the subscript. A name no 'WAIT' names is free, and so is
   the name of a class whose statement failed. Two class statements at
   one name running at once in two threads give one class and one
   refusal.
@@ -161,7 +161,9 @@ class TestLateClassGuard(MclsTest):
 
   def test_a_namespace_made_by_hand(self) -> None:
     space = BaseSpace(AbstractMetaclass, 'GuardHand', ())
+    space['__module__'] = 'elsewhere'
     self.assertEqual(space.getClassName(), 'GuardHand')
+    self.assertEqual(space['__module__'], 'elsewhere')
 
   def test_a_failed_statement(self) -> None:
     _ = BaseMeta.WAIT['GuardFailed']

@@ -55,12 +55,15 @@ class BaseMeta(AbstractMetaclass):
   @classmethod
   def getLateName(mcls, name: str, **kwargs) -> str:
     """
-    A 'WAIT' finds a class by the name it goes by, and the name must be
-    known from the class statement line, its name and class keywords,
-    since a second class statement at a waited name is refused before
-    its body runs. A metaclass whose classes share names, as two parts of
-    a library may each have a class of one name, says here which name
-    each goes by.
+    A 'WAIT' finds a class by its full path, its module and the name it
+    goes by joined by a dot, as 'graph.Node', and a dotted name in the
+    'WAIT' tells apart two packages that each have a class of one name.
+    The name must be known from the class statement line, its name and
+    class keywords, since a second class statement at a waited name is
+    refused as its body binds '__module__', before any line of it runs.
+    A metaclass whose classes share a name within one module, as two
+    parts of a library made in one file may, says here which name each
+    goes by.
 
     Parameters
     ----------

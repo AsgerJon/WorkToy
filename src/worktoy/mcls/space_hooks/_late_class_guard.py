@@ -11,41 +11,57 @@ from .._late_registry import _LateRegistry
 from . import AbstractSpaceHook
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
-  from .. import AbstractNamespace as ASpace
+  from typing import Any
 
 
 class LateClassGuard(AbstractSpaceHook):
   """
-  'SomeMeta.WAIT['Late']' stands for the one class of that name made by
-  'SomeMeta' or a metaclass based on it. A second class statement at the
-  name would leave it unknown which class is meant, and must fail at its
-  line, before its body runs, whichever metaclass of the family makes
-  it, a metaclass writing a '__prepare__' of its own included.
+  'SomeMeta.WAIT['graph.Node']' stands for the one class made by
+  'SomeMeta' or a metaclass based on it whose full path, its module and
+  the name it goes by, ends with that name. A second class statement
+  matching the name would leave it unknown which class is meant, and
+  must fail at its line, before its body runs, whichever metaclass of
+  the family makes it, a metaclass writing a '__prepare__' of its own
+  included. Which package the class is in decides whether it matches,
+  and the package is known only once the body has begun.
 
   Implementation
   --------------
 
-  'preparePhase' runs as the namespace is made, inside '__prepare__' of
-  every metaclass whose namespace is based on 'BaseSpace', and refuses
-  the class statement with 'DuplicateLateClass' when a 'WAIT' named the
-  name and the family has a class of it already. The name is the one the
-  metaclass says the class goes by, from its name and class keywords;
-  see 'BaseMeta.getLateName'. A class statement that fails later leaves
-  the name free.
+  'setItemPhase' waits for the binding of '__module__', which Python
+  makes first in every class body, before any line of it, and which
+  'ReservedNamespaceHook' lets through once. It joins the module to the
+  name the metaclass says the class goes by, from its name and class
+  keywords (see 'BaseMeta.getLateName'), and refuses the class
+  statement with 'DuplicateLateClass' when a 'WAIT' names a name that
+  matches the path and the family has a class matching it already. It
+  claims nothing. A class statement that fails later leaves the name
+  free.
   """
 
-  def preparePhase(self, space: ASpace) -> None:
+  def setItemPhase(self, key: str, val: Any, old: Any = None, ) -> bool:
     """
-    The class statement must fail before its body runs.
+    The class statement must fail before its body runs, as soon as its
+    module is known.
+
+    Returns
+    -------
+
+    bool
+      'False', so the namespace stores the binding.
 
     Raises
     ------
 
     DuplicateLateClass
-      A 'WAIT' named the name, and the family has a class of it.
+      A 'WAIT' names a name the path of the class matches, and the
+      family has a class matching it.
     """
+    if key != '__module__':
+      return False
+    space = self.space
     mcls = space.getMetaclass()
     name = space.getClassName()
-    kwargs = space.getKwargs()
-    lateName = _LateRegistry.lateNameOf(mcls, name, **kwargs)
-    _LateRegistry.guard(mcls, lateName)
+    path = _LateRegistry.pathOf(mcls, val, name, **space.getKwargs())
+    _LateRegistry.guard(mcls, path)
+    return False
