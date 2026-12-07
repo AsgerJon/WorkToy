@@ -53,23 +53,38 @@ class BaseMeta(AbstractMetaclass):
     return BSpace(mcls, name, bases, **kwargs)
 
   @classmethod
-  def getLateName(mcls, name: str, **kwargs) -> str:
+  def getLateName(
+      mcls,
+      name: str,
+      module: str,
+      qualname: str,
+      **kwargs,
+  ) -> str:
     """
     A 'WAIT' finds a class by its full path, its module and the name it
     goes by joined by a dot, as 'graph.Node', and a dotted name in the
     'WAIT' tells apart two packages that each have a class of one name.
-    The name must be known from the class statement line, its name and
-    class keywords, since a second class statement at a waited name is
-    refused as its body binds '__module__', before any line of it runs.
-    A metaclass whose classes share a name within one module, as two
-    parts of a library made in one file may, says here which name each
-    goes by.
+    A library whose classes go by names its modules do not spell, as a
+    class of a C++ namespace, 'Qt3DCore.QEntity', kept in the file
+    'Qt3DCore/_q_entity.py', says here which name each goes by. It is
+    asked as the body binds '__qualname__', which Python does right after
+    '__module__' and before any line of the body, so that a second class
+    statement at a waited name is refused before its body runs; what it
+    has then is the class statement line, the module and the qualified
+    name.
 
     Parameters
     ----------
 
     name : str
       The name of the class statement.
+
+    module : str
+      The module of the class, as the body binds it at '__module__'.
+
+    qualname : str
+      The qualified name of the class, as the body binds it at
+      '__qualname__'.
 
     **kwargs
       The keywords of the class statement.

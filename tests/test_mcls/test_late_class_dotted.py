@@ -27,8 +27,8 @@ class TestLateClassDotted(MclsTest):
   'WAIT' that matches two classes, as 'WAIT['Node']' then does, and a
   second class matching a waited name, are refused with
   'DuplicateLateClass'. The guard reads the module as the body binds
-  '__module__', which Python does first, so the refusal still comes
-  before any line of the body runs.
+  '__qualname__', which Python does right after '__module__', so the
+  refusal still comes before any line of the body runs.
   """
 
   def test_two_packages(self) -> None:

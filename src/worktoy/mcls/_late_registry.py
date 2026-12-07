@@ -58,12 +58,18 @@ class _LateRegistry:
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
   @staticmethod
-  def pathOf(mcls: type, module: str, name: str, **kwargs) -> str:
+  def pathOf(
+      mcls: type,
+      module: str,
+      name: str,
+      qualname: str,
+      **kwargs,
+  ) -> str:
     """
     The full path of a class: its module and the name it goes by, as its
-    metaclass says from the class statement line, or the name of the
-    statement for a metaclass that says nothing, as one not based on
-    'BaseMeta'.
+    metaclass says from the name, the module, the qualified name and the
+    class keywords, or the name of the statement for a metaclass that
+    says nothing, as one not based on 'BaseMeta'.
     """
     try:
       getLateName = type.__getattribute__(mcls, 'getLateName')
@@ -73,7 +79,7 @@ class _LateRegistry:
       #    'BaseMeta', by hand
       lateName = name
     else:
-      lateName = getLateName(name, **kwargs)
+      lateName = getLateName(name, module, qualname, **kwargs)
     return '%s.%s' % (module, lateName)
 
   @staticmethod

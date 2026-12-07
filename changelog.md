@@ -139,15 +139,16 @@ stands in a class body for a class of that name made later:
   made and after.
 - A name a `WAIT` names belongs to one class of the family. A second
   class statement matching the name is refused with
-  `DuplicateLateClass`, a `TypeError`, as its body binds `__module__`,
-  before any line of it runs, and so is a `WAIT` at a name that matches
+  `DuplicateLateClass`, a `TypeError`, as its body binds
+  `__qualname__`, before any line of it runs, and so is a `WAIT` at a name that matches
   two classes of the family already. A name no `WAIT` names is left
   alone. A program that needs several classes of one name writes a
   metaclass of its own.
-- `getLateName` of the metaclass gives the name a class goes by, from
-  its class statement line, to which its module is joined: the name of
-  the statement, unless a metaclass based on `BaseMeta` says
-  otherwise. `getWaiting` names what
+- `getLateName` of the metaclass gives the name a class goes by, to
+  which its module is joined, from the name, the module, the qualified
+  name and the class keywords of the class: the name of the statement,
+  unless a metaclass based on `BaseMeta` says otherwise, as a library
+  naming its classes by a namespace its modules do not spell. `getWaiting` names what
   is waited for and not made, and `getLates` gives the classes that were
   waited for and came.
 

@@ -22,27 +22,31 @@ class LateClassGuard(AbstractSpaceHook):
   matching the name would leave it unknown which class is meant, and
   must fail at its line, before its body runs, whichever metaclass of
   the family makes it, a metaclass writing a '__prepare__' of its own
-  included. Which package the class is in decides whether it matches,
-  and the package is known only once the body has begun.
+  included. Which package the class is in, and under which qualified
+  name, decide whether it matches, and both are known only once the
+  body has begun.
 
   Implementation
   --------------
 
-  'setItemPhase' waits for the binding of '__module__', which Python
-  makes first in every class body, before any line of it, and which
-  'ReservedNamespaceHook' lets through once. It joins the module to the
-  name the metaclass says the class goes by, from its name and class
-  keywords (see 'BaseMeta.getLateName'), and refuses the class
+  'setItemPhase' waits for the binding of '__qualname__', which Python
+  makes in every class body right after '__module__', before any line
+  of it, and which 'ReservedNamespaceHook' lets through once. It joins
+  the module the namespace holds by then to the name the metaclass
+  says the class goes by, from its name, module, qualified name and
+  class keywords (see 'BaseMeta.getLateName'), and refuses the class
   statement with 'DuplicateLateClass' when a 'WAIT' names a name that
-  matches the path and the family has a class matching it already. It
-  claims nothing. A class statement that fails later leaves the name
-  free.
+  matches the path and the family has a class matching it already. A
+  namespace holding no '__module__' by then, as one filled by hand, is
+  left to 'LateClassHook', which makes the same check as the class is
+  created. It claims nothing. A class statement that fails later leaves
+  the name free.
   """
 
   def setItemPhase(self, key: str, val: Any, old: Any = None, ) -> bool:
     """
     The class statement must fail before its body runs, as soon as its
-    module is known.
+    module and qualified name are known.
 
     Returns
     -------
@@ -57,11 +61,17 @@ class LateClassGuard(AbstractSpaceHook):
       A 'WAIT' names a name the path of the class matches, and the
       family has a class matching it.
     """
-    if key != '__module__':
+    if key != '__qualname__':
       return False
     space = self.space
+    if not dict.__contains__(space, '__module__'):
+      #  This branch is reached by the following:
+      #  - A namespace filled by hand, binding '__qualname__' first
+      return False
+    module = dict.__getitem__(space, '__module__')
     mcls = space.getMetaclass()
     name = space.getClassName()
-    path = _LateRegistry.pathOf(mcls, val, name, **space.getKwargs())
+    kwargs = space.getKwargs()
+    path = _LateRegistry.pathOf(mcls, module, name, val, **kwargs)
     _LateRegistry.guard(mcls, path)
     return False
