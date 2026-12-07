@@ -41,7 +41,7 @@ class TestLateClassNames(MclsTest):
   """
   A metaclass says through 'getLateName' which name a class goes by,
   from its name, its module, its qualified name and its class keywords,
-  and the full path of the class is its module and that name. The
+  and a 'WAIT' finds the class by its module and that name. The
   default is the name. The guard reads all of them at the binding of
   '__qualname__', which Python makes right after '__module__', before
   any line of the body, and reads nothing at any other binding.

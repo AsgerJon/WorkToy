@@ -123,10 +123,15 @@ stands in a class body for a class of that name made later:
   `SomeMeta` or a metaclass based on it. While there is none, it gives a
   placeholder class, the same one for every `WAIT` of the name through
   that metaclass, which `@overload` takes as any class.
-- A class is known by its full path, its module and its name, and a
-  name in `WAIT` matches every class whose path ends with it after a
-  dot. Two packages may each have a `Node`: `WAIT['graph.Node']` names
-  the one of `graph` alone, where `WAIT['Node']` would match both.
+- A class is known by its module and the name it goes by, its late
+  name. A name in `WAIT` matches a class when it ends with the whole
+  late name, and what comes before, if anything, is the end of the
+  module at a dot. Two packages may each have a `Node`:
+  `WAIT['graph.Node']` names the one of `graph` alone, where
+  `WAIT['Node']` would match both. A class going by the dotted late
+  name `Qt3DInput.QMouseEvent` is matched by that name, never by
+  `WAIT['QMouseEvent']`, so it stands beside a class going by
+  `QMouseEvent` in another module.
 - Until the class is made, a signature naming the placeholder takes no
   call, since nothing can be an object of a class that does not exist.
 - As the class is made, it takes the place of the placeholder in every
@@ -140,26 +145,33 @@ stands in a class body for a class of that name made later:
 - A name a `WAIT` names belongs to one class of the family. A second
   class statement matching the name is refused with
   `DuplicateLateClass`, a `TypeError`, as its body binds
-  `__qualname__`, before any line of it runs, and so is a `WAIT` at a name that matches
-  two classes of the family already. A name no `WAIT` names is left
+  `__qualname__`, before any line of it runs, and so is a `WAIT` at a
+  name that matches two classes of the family already. A name no `WAIT` names is left
   alone. A program that needs several classes of one name writes a
   metaclass of its own.
 - `getLateName` of the metaclass gives the name a class goes by, to
   which its module is joined, from the name, the module, the qualified
   name and the class keywords of the class: the name of the statement,
   unless a metaclass based on `BaseMeta` says otherwise, as a library
-  naming its classes by a namespace its modules do not spell. `getWaiting` names what
-  is waited for and not made, and `getLates` gives the classes that were
-  waited for and came.
+  naming its classes by a namespace its modules do not spell.
+  `getWaiting` names what is waited for and not made, and `getLates`
+  gives the classes that were waited for and came.
+- `SomeClass.getWaitingAt(name)` gives the names the signatures of one
+  overloaded name of a class still wait for, its own and the inherited
+  ones, as each `WAIT` wrote them, so that a library making its classes
+  on demand can make them, as from the fallback of the name, and try
+  the call again. A name the class defines plainly, or does not
+  overload, waits for nothing.
 
 `WAIT` is not yet among the promises in `design`.
 
 ### New names
 
 - `abstract` in `worktoy.dispatch`.
-- `WAIT`, `getLateName`, `getWaiting` and `getLates` of `BaseMeta`;
-  `LateClassGuard` and `LateClassHook` in `worktoy.mcls.space_hooks`;
-  `DuplicateLateClass` in `worktoy.waitaminute.meta`.
+- `WAIT`, `getLateName`, `getWaiting`, `getLates` and `getWaitingAt` of
+  `BaseMeta`; `LateClassGuard` and `LateClassHook` in
+  `worktoy.mcls.space_hooks`; `DuplicateLateClass` in
+  `worktoy.waitaminute.meta`.
 - `ABCObject`, `ABCMeta` and `ABCSpace` in `worktoy.mcls`, and `ABCHook`
   in `worktoy.mcls.space_hooks`.
 - `MissingImplementation` and `WrongImplementation` in

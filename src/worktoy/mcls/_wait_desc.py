@@ -38,11 +38,13 @@ class WaitDesc:
   'BaseMeta' holds the descriptor at 'WAIT', and a read gives it bound
   to the metaclass read through: 'BaseMeta' for 'BaseMeta.WAIT', a
   metaclass based on it for its own, and the metaclass of a class for a
-  read through that class. A class is known by its full path, its
-  module and the name it goes by, and a name in 'WAIT' matches every
-  class whose path ends with it after a dot: 'WAIT['Node']' matches the
+  read through that class. A class is known by its module and its late
+  name, the name it goes by, and a name in 'WAIT' matches a class when
+  it ends with the whole late name, what comes before, if anything,
+  being the end of the module at a dot: 'WAIT['Node']' matches the
   'Node' of 'graph' and that of 'shapes', 'WAIT['graph.Node']' the first
-  alone. 'WAIT[name]' gives the class the name matches, made by that
+  alone, and a class going by 'Qt3DInput.Node' neither of the two
+  first. 'WAIT[name]' gives the class the name matches, made by that
   metaclass or one based on it, and while there is none, a placeholder,
   the same for every 'WAIT' of the name through that metaclass. A
   signature naming the placeholder takes no call, since nothing is an
@@ -86,8 +88,8 @@ class WaitDesc:
     ----------
 
     lateName : str
-      The name the class goes by, or the end of its full path, as
-      'graph.Node'; see 'BaseMeta.getLateName'.
+      The name the class goes by, its late name, alone or after the end
+      of its module, as 'graph.Node'; see 'BaseMeta.getLateName'.
 
     Returns
     -------

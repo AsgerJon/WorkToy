@@ -34,18 +34,22 @@ class _LateRegistry:
   Implementation
   --------------
 
-  A class is known by its full path: its module and the name it goes
-  by, joined by a dot, as 'graph.Node'. A name in 'WAIT' matches every
-  class whose path is the name or ends with it after a dot, so 'Node'
-  matches 'graph.Node' and 'shapes.Node', 'graph.Node' the first alone,
-  and 'apes.Node' neither. Class-level tables, read and changed under
-  one re-entrant lock, each keyed by the last part of a name: the
-  classes made by a metaclass based on 'BaseMeta', held by weak
-  reference with their paths; the names waited for, each with the
-  metaclass its 'WAIT' was read through; and the placeholders, one for
-  each name and metaclass while no class of the name is made. A class
-  belongs to the family of a metaclass when it is an instance of it,
-  which covers the metaclasses based on it.
+  A class is known by its module and its late name, the name it goes
+  by, which may itself be dotted, as 'Qt3DInput.QMouseEvent' for a
+  class of a C++ namespace. A name in 'WAIT' matches a class when it
+  ends with the whole late name, and what comes before, if anything, is
+  the end of the module at a dot. So for a class 'Node' of the module
+  'pkg.graph', 'Node', 'graph.Node' and 'pkg.graph.Node' match, and
+  'apes.Node' does not; and 'QMouseEvent' matches the class of 'QtGui'
+  going by that name, never the one going by 'Qt3DInput.QMouseEvent'.
+  Class-level tables, read and changed under one re-entrant lock, each
+  keyed by the last part of a name: the classes made by a metaclass
+  based on 'BaseMeta', held by weak reference with their modules and
+  late names; the names waited for, each with the metaclass its 'WAIT'
+  was read through; and the placeholders, one for each name and
+  metaclass while no class of the name is made. A class belongs to the
+  family of a metaclass when it is an instance of it, which covers the
+  metaclasses based on it.
   """
 
   __lock__ = threading.RLock()
@@ -58,7 +62,7 @@ class _LateRegistry:
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
   @staticmethod
-  def pathOf(
+  def lateNameOf(
       mcls: type,
       module: str,
       name: str,
@@ -66,10 +70,10 @@ class _LateRegistry:
       **kwargs,
   ) -> str:
     """
-    The full path of a class: its module and the name it goes by, as its
-    metaclass says from the name, the module, the qualified name and the
-    class keywords, or the name of the statement for a metaclass that
-    says nothing, as one not based on 'BaseMeta'.
+    The late name of a class, the name it goes by: what its metaclass
+    says from the name, the module, the qualified name and the class
+    keywords, or the name of the statement for a metaclass that says
+    nothing, as one not based on 'BaseMeta'.
     """
     try:
       getLateName = type.__getattribute__(mcls, 'getLateName')
@@ -77,30 +81,40 @@ class _LateRegistry:
       #  This branch is reached by the following:
       #  - A namespace of 'BaseSpace' made for a metaclass not based on
       #    'BaseMeta', by hand
-      lateName = name
-    else:
-      lateName = getLateName(name, module, qualname, **kwargs)
-    return '%s.%s' % (module, lateName)
+      return name
+    return getLateName(name, module, qualname, **kwargs)
 
   @staticmethod
   def _lastOf(lateName: str) -> str:
     return lateName.rpartition('.')[2]
 
   @staticmethod
-  def _matches(path: str, lateName: str) -> bool:
-    if path == lateName:
+  def _matches(module: str, lateName: str, name: str) -> bool:
+    """
+    Whether the name of a 'WAIT' matches the class of 'module' going by
+    'lateName': the name is the late name, or ends with it after a dot,
+    what comes before being the module or the end of it after a dot.
+    """
+    if name == lateName:
       return True
-    return True if path.endswith('.%s' % lateName) else False
+    tail = '.%s' % lateName
+    if not name.endswith(tail):
+      return False
+    prefix = name[:len(name) - len(tail)]
+    if module == prefix:
+      return True
+    return True if module.endswith('.%s' % prefix) else False
 
   @classmethod
-  def _madeIn(cls, scope: type, lateName: str) -> tuple:
+  def _madeIn(cls, scope: type, name: str) -> tuple:
     out = []
-    for ref, path in cls.__made_classes__.get(cls._lastOf(lateName), ()):
-      made = ref()
-      if made is None or not isinstance(made, scope):
+    made = cls.__made_classes__.get(cls._lastOf(name), ())
+    for ref, module, lateName in made:
+      newClass = ref()
+      if newClass is None or not isinstance(newClass, scope):
         continue
-      if cls._matches(path, lateName):
-        out.append(made)
+      if cls._matches(module, lateName, name):
+        out.append(newClass)
     return (*out,)
 
   @classmethod
@@ -138,6 +152,35 @@ class _LateRegistry:
             out.append(late)
     return (*out,)
 
+  @classmethod
+  def waitingAt(cls, space: Any, name: str) -> tuple:
+    """
+    The names the signatures of 'name' still wait for, in the class whose
+    body 'space' holds, as its dispatcher answers the name: its own
+    signatures and the inherited ones, none where the body defines the
+    name plainly. A signature whose class is made holds the class, and
+    no placeholder, by then.
+    """
+    if dict.__contains__(space, name):
+      #  This branch is reached by the following:
+      #  - The body defines the name plainly, which hides the inherited
+      #    overloads, as 'LoadSpaceHook' builds no dispatcher there
+      return ()
+    gathered = (
+      *space.collectOverloads(name),
+      *space.collectFlexes(name),
+      *space.collectVariadics(name),
+    )
+    out = []
+    with cls.__lock__:
+      for sig, _, __ in gathered:
+        for entry in cls._entriesOf(sig):
+          if not isinstance(entry, _WaitingMeta):
+            continue
+          if entry.__late_name__ not in out:
+            out.append(entry.__late_name__)
+    return (*out,)
+
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  DOMAIN SPECIFIC  # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -145,10 +188,9 @@ class _LateRegistry:
   @classmethod
   def wait(cls, scope: type, lateName: str) -> type:
     """
-    'scope.WAIT[lateName]': the class of the family of 'scope' whose path
-    the name matches, or else the placeholder of the name, which the
-    class takes the place of once it is made. The name is waited for
-    from now on.
+    'scope.WAIT[lateName]': the class of the family of 'scope' the name
+    matches, or else the placeholder of the name, which the class takes
+    the place of once it is made. The name is waited for from now on.
 
     Raises
     ------
@@ -180,12 +222,12 @@ class _LateRegistry:
       return placeholder
 
   @classmethod
-  def guard(cls, mcls: type, path: str) -> None:
+  def guard(cls, mcls: type, module: str, lateName: str) -> None:
     """
-    A class statement of 'mcls', of a class at the full path 'path', is
-    refused when a 'WAIT' read through 'mcls' or a metaclass it is based
-    on names a name that matches the path, and the family of that
-    metaclass has a class matching the name already.
+    A class statement of 'mcls', of a class of 'module' going by
+    'lateName', is refused when a 'WAIT' read through 'mcls' or a
+    metaclass it is based on names a name that matches the class, and
+    the family of that metaclass has a class matching the name already.
 
     Raises
     ------
@@ -194,28 +236,34 @@ class _LateRegistry:
       The name is taken.
     """
     with cls.__lock__:
-      waited = cls.__waiting_names__.get(cls._lastOf(path), ())
-      for scope, lateName in waited:
+      waited = cls.__waiting_names__.get(cls._lastOf(lateName), ())
+      for scope, name in waited:
         if not issubclass(mcls, scope):
           continue
-        if not cls._matches(path, lateName):
+        if not cls._matches(module, lateName, name):
           continue
-        found = cls._madeIn(scope, lateName)
+        found = cls._madeIn(scope, name)
         if found:
-          raise DuplicateLateClass(lateName, scope, *found)
+          raise DuplicateLateClass(name, scope, *found)
 
   @classmethod
-  def noteClass(cls, newClass: type, path: str, space: Any) -> None:
+  def noteClass(
+      cls,
+      newClass: type,
+      module: str,
+      lateName: str,
+      space: Any,
+  ) -> None:
     """
-    A class of 'BaseMeta' has just been made, at the full path 'path'.
-    It is refused if the guard of its statement was passed by another
-    class matching a waited name made since, in another thread. The same
-    check serves a class whose namespace bound no '__module__' for the
-    guard to read, as one made by calling the metaclass with a plain
-    dictionary without it. Otherwise it is noted under its path; each
-    placeholder its own signatures name takes note of it; and each
-    placeholder whose name matches its path, read through a metaclass of
-    its family, gives way to it.
+    A class of 'BaseMeta' has just been made, of 'module', going by
+    'lateName'. It is refused if the guard of its statement was passed
+    by another class matching a waited name made since, in another
+    thread. The same check serves a class whose namespace bound no
+    '__module__' for the guard to read, as one made by calling the
+    metaclass with a plain dictionary without it. Otherwise it is noted
+    with its module and late name; each placeholder its own signatures
+    name takes note of it; and each placeholder whose name matches it,
+    read through a metaclass of its family, gives way to it.
 
     Raises
     ------
@@ -224,20 +272,20 @@ class _LateRegistry:
       Another class matching a waited name was made while this one was.
     """
     with cls.__lock__:
-      cls.guard(type(newClass), path)
+      cls.guard(type(newClass), module, lateName)
       #  A placeholder whose class is made gave way to it already, as
       #  'LoadSpaceHook' registered the signature; see 'resolve'.
       for placeholder in cls._placeholdersIn(space):
         placeholder.__waiting_classes__.append(weakref.ref(newClass))
-      last = cls._lastOf(path)
+      last = cls._lastOf(lateName)
       made = cls.__made_classes__.setdefault(last, [])
-      made.append((weakref.ref(newClass), path))
+      made.append((weakref.ref(newClass), module, lateName))
       for placeholder in cls.__placeholders__.get(last, ()):
         if placeholder.__late_class__ is not None:
           continue
         if not isinstance(newClass, placeholder.__late_scope__):
           continue
-        if cls._matches(path, placeholder.__late_name__):
+        if cls._matches(module, lateName, placeholder.__late_name__):
           cls._settle(placeholder, newClass)
 
   @classmethod

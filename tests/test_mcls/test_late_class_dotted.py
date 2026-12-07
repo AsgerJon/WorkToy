@@ -1,6 +1,6 @@
 """
 TestLateClassDotted tests a dotted name in 'WAIT' of 'BaseMeta', which
-names a class by the end of its full path.
+names a class by its name and the end of its module.
 """
 #  Apache-2.0 license
 #  Copyright (c) 2026 Asger Jon Vistisen
@@ -20,10 +20,11 @@ def make(name: str, module: str) -> type:
 
 class TestLateClassDotted(MclsTest):
   """
-  A class is known by its full path, its module and the name it goes by,
-  as 'graph.Node'. A name in 'WAIT' matches every class whose path ends
-  with it at a dot, so 'WAIT['graph.Node']' names the 'Node' of 'graph'
-  alone, and two packages may each have a class of one name. Only a
+  A class is known by its module and the name it goes by. A name in
+  'WAIT' matches a class when it is that name, or ends with it after a
+  dot and what comes before is the end of the module, so
+  'WAIT['graph.Node']' names the 'Node' of 'graph' alone, and two
+  packages may each have a class of one name. Only a
   'WAIT' that matches two classes, as 'WAIT['Node']' then does, and a
   second class matching a waited name, are refused with
   'DuplicateLateClass'. The guard reads the module as the body binds

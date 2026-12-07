@@ -26,7 +26,9 @@ overload at such a signature is required from the end of its body. A
 dotted name, as `WAIT['graph.Node']`, names the class of one package
 where two packages each have one of the name. A second class matching a
 waited name is refused with `DuplicateLateClass` before its body runs,
-by `LateClassGuard`. It costs a process-wide
+by `LateClassGuard`. A name matches a class by the whole name the
+class goes by, and `SomeClass.getWaitingAt(name)` tells what the
+signatures of one overloaded name still wait for. It costs a process-wide
 record of the classes `BaseMeta` makes, by name, held weakly, and two
 hooks more on `BaseSpace`.
 
@@ -42,4 +44,7 @@ hooks more on `BaseSpace`.
     to nothing. The author ruled that `WAIT` moves into worktoy and laid
     out its rules; built the same day on the branch `late-classes`,
     tests first, and swept by Cosmic Ray. Dotted names came the same
-    day, on the author's word, swept again.
+    day, on the author's word, swept again. Then `getLateName` taking
+    the module and the qualified name; then, on cutienator's proposals
+    and the author's word, the whole late name as the matching rule and
+    `getWaitingAt`, tests first, swept again.

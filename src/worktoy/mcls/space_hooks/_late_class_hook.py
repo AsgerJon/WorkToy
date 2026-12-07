@@ -29,14 +29,14 @@ class LateClassHook(AbstractSpaceHook):
   --------------
 
   'newClassPhase' hands the new class to the registry of late classes,
-  with its full path, its module and the name it goes by, which the
+  with its module and its late name, the name it goes by, which the
   metaclass says from the name, module, qualified name and class
-  keywords of the class. The registry
-  refuses it with 'DuplicateLateClass' when another class matching a
-  waited name was made since its guard passed, notes it under its path,
+  keywords of the class. The registry refuses it with
+  'DuplicateLateClass' when another class matching a waited name was
+  made since its guard passed, notes it with its module and late name,
   notes it with each placeholder its own signatures name, and settles
-  each placeholder whose name its path matches, read through a
-  metaclass of its family: the class takes the place of the placeholder
+  each placeholder whose name matches it, read through a metaclass of
+  its family: the class takes the place of the placeholder
   in the signatures of the waiting classes, and every dispatcher sharing
   them is compiled again at its next call.
   """
@@ -56,6 +56,7 @@ class LateClassHook(AbstractSpaceHook):
     name = space.getClassName()
     module, qualname = cls.__module__, cls.__qualname__
     kwargs = space.getKwargs()
-    path = _LateRegistry.pathOf(mcls, module, name, qualname, **kwargs)
-    _LateRegistry.noteClass(cls, path, space)
+    lateNameOf = _LateRegistry.lateNameOf
+    lateName = lateNameOf(mcls, module, name, qualname, **kwargs)
+    _LateRegistry.noteClass(cls, module, lateName, space)
     return cls
