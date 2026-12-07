@@ -1657,6 +1657,42 @@ class Dispatcher(Object):
     if onClass is not None:
       onClass.restoreTHIS()
 
+  def swapType(self, oldType: type, newType: type) -> None:
+    """
+    A class standing in a signature for a class made later, the
+    placeholder 'WAIT' of 'worktoy.mcls' gives, must give way to that
+    class once it is made, and the dispatch function compiled before must
+    not keep matching the stand-in.
+
+    Implementation
+    --------------
+
+    'TypeSig.swapType' runs on every signature, in place, the compiled
+    function is cleared, and the dispatcher kept for a read through the
+    class does the same. The signatures are shared with the namespace and
+    with the dispatchers of related classes, so a second dispatcher asked
+    finds the swap made and changes nothing more.
+
+    Parameters
+    ----------
+
+    oldType : type
+      The class standing in.
+
+    newType : type
+      The class to put in its place.
+    """
+    for sig, func in self._getSigFuncList():
+      sig.swapType(oldType, newType)
+    for sig, func in self._getFlexFuncs():
+      sig.swapType(oldType, newType)
+    for sig, func in self._getVariadicFuncs():
+      sig.swapType(oldType, newType)
+    self.__compiled_func__ = None
+    onClass = self.__class_dispatcher__
+    if onClass is not None:
+      onClass.swapType(oldType, newType)
+
   def swapAllTHIS(self, thisType: type) -> None:
     """
     Once the class holding the dispatcher exists, every signature declared

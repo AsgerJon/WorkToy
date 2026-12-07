@@ -1,6 +1,6 @@
 # Planned work: `DEV`
 
-Brought up to date: 2026-12-04.
+Brought up to date: 2026-12-07.
 
 The items of planned work that stand at `DEV`: published in a dev build.
 
@@ -17,7 +17,9 @@ the heading of its area.
 
 The next minor release, which the author proposed on 2026-11-22 for
 abstract classes. It carries the item under abstract classes below,
-and the item under keenum below it, added on 2026-11-28.
+the item under keenum below it, added on 2026-11-28, and the item
+'Let a signature name a class made later' in `underway.md`, added on
+2026-12-07.
 
 - Status: DEV
 - Level: minor
@@ -52,6 +54,9 @@ and the item under keenum below it, added on 2026-11-28.
     from PyPI on every Python from 3.7 to 3.15.
   - 2026-12-04 DEV. The docstring of `Clause` in `worktoy.lorem_ipsum`
     says when a short count is refused. No code changed.
+  - 2026-12-07 DEV. The item 'Let a signature name a class made later'
+    joined it, at UNDERWAY under Overloads, built on the branch
+    `late-classes`.
 
 ## Abstract classes
 

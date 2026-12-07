@@ -6,8 +6,11 @@ prepare, set-item, get-item, del-item, pre-compile, post-compile, and
 new-class.
 'AbstractSpaceHook' defines the phase protocol; the concrete hooks each
 handle one job, and 'LoadSpaceHook' is where stacked 'overload'
-declarations are assembled into 'Dispatcher' objects. 'ABCHook' holds a
-class body to the methods its bases declare with '@abstract'.
+declarations are assembled into 'Dispatcher' objects. 'LateClassGuard'
+refuses a second class at a name a 'WAIT' of 'BaseMeta' names, and
+'LateClassHook' puts a class waited for in the place of its placeholder
+as the class is made. 'ABCHook' holds a class body to the methods its
+bases declare with '@abstract'.
 
 - SpaceDesc
 - ReservedNames
@@ -16,6 +19,8 @@ class body to the methods its bases declare with '@abstract'.
 - ReservedNamespaceHook
 - NamespaceHook
 - LoadSpaceHook
+- LateClassGuard
+- LateClassHook
 - ABCHook
 """
 #  Apache-2.0 license
@@ -29,6 +34,8 @@ from ._flex_call_hook import FlexCallHook
 from ._reserved_namespace_hook import ReservedNamespaceHook
 from ._name_hook import NamespaceHook
 from ._load_space_hook import LoadSpaceHook
+from ._late_class_guard import LateClassGuard
+from ._late_class_hook import LateClassHook
 from ._abc_hook import ABCHook
 
 __all__ = [
@@ -39,5 +46,7 @@ __all__ = [
   'ReservedNamespaceHook',
   'NamespaceHook',
   'LoadSpaceHook',
+  'LateClassGuard',
+  'LateClassHook',
   'ABCHook',
 ]

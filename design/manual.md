@@ -1659,7 +1659,9 @@ never see that binding. `TeamSpace` runs its hook last:
 
 ```
 >>> [hook.getFieldName() for hook in TeamSpace.classGetHooks()]
-['reservedNameHook', 'nameHook', 'loadSpaceHook', 'noSingleUnderscore']
+... # doctest: +NORMALIZE_WHITESPACE
+['reservedNameHook', 'nameHook', 'lateClassGuard', 'lateClassHook',
+ 'loadSpaceHook', 'noSingleUnderscore']
 
 ```
 
@@ -1684,7 +1686,9 @@ hooks in the order they run. This one puts the team's hook ahead of
 ...     at = hooks.index(BaseSpace.loadSpaceHook)
 ...     return [*hooks[:at], own, *hooks[at:]]
 >>> [hook.getFieldName() for hook in EarlySpace.classGetHooks()]
-['reservedNameHook', 'nameHook', 'noSingleUnderscore', 'loadSpaceHook']
+... # doctest: +NORMALIZE_WHITESPACE
+['reservedNameHook', 'nameHook', 'lateClassGuard', 'lateClassHook',
+ 'noSingleUnderscore', 'loadSpaceHook']
 
 ```
 

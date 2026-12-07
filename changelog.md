@@ -4,13 +4,15 @@ This changelog covers stable releases. Development ('-dev') and release
 candidate ('-rc') builds are not logged on their own; their changes are
 rolled into the release they lead up to.
 
-## [1.3.0] - 2026 December 4
+## [1.3.0] - 2026 December 7
 
 This release adds abstract classes. A class based on the new
 `ABCObject` declares methods with `@abstract`, the classes based on it
 have to write them, and no object is made of a class while anything is
 left to write. An overloaded name is abstract one signature at a time,
-which Python's `abc` cannot ask for. It also promises three behaviours
+which Python's `abc` cannot ask for. A signature may name a class not
+made yet, through `WAIT` of `BaseMeta`, and an abstract overload at such
+a signature is held to as any other. It also promises three behaviours
 1.2.3 already had, and sets the manual right where it said otherwise.
 Two things that worked in 1.2.3 behave differently. One comes with an
 apology: `int` of a `KeeNum` member, and such a member used as an
@@ -100,9 +102,76 @@ staticmethod, and receives what that one declares:
 Types are not compared. The function under `@abstract` is held the same
 way to each signature stacked on it.
 
+### A class made later: `WAIT`
+
+Classes may name each other: a method of one takes an object of the
+other, and the other is built on the first, so one of the two is always
+made too soon for the signature of the other. `BaseMeta.WAIT['Name']`
+stands in a class body for a class of that name made later:
+
+    class Worker(BaseObject):
+
+      @overload(BaseMeta.WAIT['Thread'])
+      def moveTo(self, thread) -> None: ...
+
+    class Thread(Worker):
+      ...
+
+    Worker().moveTo(Thread())   # works once 'Thread' is made
+
+- `SomeMeta.WAIT['Name']` gives the class of the name made by
+  `SomeMeta` or a metaclass based on it. While there is none, it gives a
+  placeholder class, the same one for every `WAIT` of the name through
+  that metaclass, which `@overload` takes as any class.
+- A class is known by its module and the name it goes by, its late
+  name. A name in `WAIT` matches a class when it ends with the whole
+  late name, and what comes before, if anything, is the end of the
+  module at a dot. Two packages may each have a `Node`:
+  `WAIT['graph.Node']` names the one of `graph` alone, where
+  `WAIT['Node']` would match both. A class going by the dotted late
+  name `Qt3DInput.QMouseEvent` is matched by that name, never by
+  `WAIT['QMouseEvent']`, so it stands beside a class going by
+  `QMouseEvent` in another module.
+- Until the class is made, a signature naming the placeholder takes no
+  call, since nothing can be an object of a class that does not exist.
+- As the class is made, it takes the place of the placeholder in every
+  signature naming it, in the waiting class and in every class built on
+  it, before and after, and their dispatchers are built again. No call
+  is lost by waiting.
+- An abstract overload at such a signature is a requirement from the
+  moment the body declaring it ends: the class is refused while it lacks
+  it, and the classes built on it are held to it, before the class is
+  made and after.
+- A name a `WAIT` names belongs to one class of the family. A second
+  class statement matching the name is refused with
+  `DuplicateLateClass`, a `TypeError`, as its body binds
+  `__qualname__`, before any line of it runs, and so is a `WAIT` at a
+  name that matches two classes of the family already. A name no `WAIT` names is left
+  alone. A program that needs several classes of one name writes a
+  metaclass of its own.
+- `getLateName` of the metaclass gives the name a class goes by, to
+  which its module is joined, from the name, the module, the qualified
+  name and the class keywords of the class: the name of the statement,
+  unless a metaclass based on `BaseMeta` says otherwise, as a library
+  naming its classes by a namespace its modules do not spell.
+  `getWaiting` names what is waited for and not made, and `getLates`
+  gives the classes that were waited for and came.
+- `SomeClass.getWaitingAt(name)` gives the names the signatures of one
+  overloaded name of a class still wait for, its own and the inherited
+  ones, as each `WAIT` wrote them, so that a library making its classes
+  on demand can make them, as from the fallback of the name, and try
+  the call again. A name the class defines plainly, or does not
+  overload, waits for nothing.
+
+`WAIT` is not yet among the promises in `design`.
+
 ### New names
 
 - `abstract` in `worktoy.dispatch`.
+- `WAIT`, `getLateName`, `getWaiting`, `getLates` and `getWaitingAt` of
+  `BaseMeta`; `LateClassGuard` and `LateClassHook` in
+  `worktoy.mcls.space_hooks`; `DuplicateLateClass` in
+  `worktoy.waitaminute.meta`.
 - `ABCObject`, `ABCMeta` and `ABCSpace` in `worktoy.mcls`, and `ABCHook`
   in `worktoy.mcls.space_hooks`.
 - `MissingImplementation` and `WrongImplementation` in
@@ -291,6 +360,9 @@ its notice.
   `ABCMeta` does so for `__class_call__`. A metaclass that says nothing
   takes the operation over as before, and the hook raises
   `ShadowedClassHook`.
+- `BaseSpace` declares two hooks more, `lateClassGuard` and
+  `lateClassHook`, which run ahead of `loadSpaceHook`. A namespace class
+  listing the hooks of `BaseSpace` by position finds them there.
 
 ## [1.2.3] - 2026 November 22
 
