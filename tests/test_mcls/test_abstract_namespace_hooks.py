@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from worktoy.mcls import AbstractNamespace, BaseSpace
 from worktoy.mcls.space_hooks import ReservedNamespaceHook, NamespaceHook
-from worktoy.mcls.space_hooks import LoadSpaceHook
+from worktoy.mcls.space_hooks import LoadSpaceHook, LateClassGuard
+from worktoy.mcls.space_hooks import LateClassHook
 from worktoy.waitaminute.meta import DuplicateHook
 from . import MclsTest, LoggingHook, LoggedSpace, ClaimedSpace, LoggedMeta
 
@@ -34,7 +35,11 @@ class TestAbstractNamespaceHooks(MclsTest):
   def test_bases_first_then_own(self) -> None:
     base = AbstractNamespace.classGetHooks()
     self.assertEqual(BaseSpace.classGetHooks()[:2], base)
-    self.assertIsInstance(BaseSpace.classGetHooks()[2], LoadSpaceHook)
+    own = BaseSpace.classGetHooks()[2:]
+    self.assertIsInstance(own[0], LateClassGuard)
+    self.assertIsInstance(own[1], LateClassHook)
+    self.assertIsInstance(own[2], LoadSpaceHook)
+    self.assertEqual(len(own), 3)
     self.assertEqual(LoggedSpace.classGetHooks()[:2], base)
     self.assertIs(LoggedSpace.classGetHooks()[2],
                   LoggedSpace.__dict__['loggingHook'])

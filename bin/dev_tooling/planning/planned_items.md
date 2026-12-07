@@ -1,6 +1,6 @@
 # Planned work on worktoy
 
-Brought up to date: 2026-12-04.
+Brought up to date: 2026-12-07.
 
 Every piece of planned work is an item, from the first idea until it is
 released or rejected, and so is every release. The items are written by
@@ -18,7 +18,7 @@ file of the new one.
 | `REJECTED` | [rejected.md](rejected.md) | 1 |
 | `PENDING` | [pending.md](pending.md) | 6 |
 | `READY` | [ready.md](ready.md) | 2 |
-| `UNDERWAY` | [underway.md](underway.md) | 0 |
+| `UNDERWAY` | [underway.md](underway.md) | 1 |
 | `DEV` | [dev.md](dev.md) | 3 |
 | `RC` | [rc.md](rc.md) | 0 |
 | `LTS` | [lts.md](lts.md) | 5 |
@@ -96,9 +96,10 @@ Items: 1 at `CONCEPTION`, 3 at `UNDECIDED`, 2 at `PENDING`.
 ### Overloads
 
 What `@overload` declares in a class body, and how the dispatchers of
-a name are built from it, in `worktoy.dispatch` and `worktoy.mcls`.
+a name are built from it, in `worktoy.dispatch` and `worktoy.mcls`, and
+since 2026-12-07 how a signature names a class made later.
 
-Items: 1 at `UNDECIDED`, 2 at `LTS`.
+Items: 1 at `UNDECIDED`, 1 at `UNDERWAY`, 2 at `LTS`.
 
 ### Namespace hooks
 

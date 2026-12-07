@@ -1,0 +1,109 @@
+"""
+WaitDesc is the descriptor behind 'WAIT' of 'BaseMeta', which stands in a
+class body for a class made later.
+"""
+#  Apache-2.0 license
+#  Copyright (c) 2026 Asger Jon Vistisen
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from ..waitaminute import TypeException, MissingVariable
+from ._late_registry import _LateRegistry
+
+if TYPE_CHECKING:  # pragma: no cover, no mutate
+  from typing import Any, Optional, Self
+
+
+class WaitDesc:
+  """
+  Classes may name each other: a method of 'QObject' takes a 'QThread',
+  and 'QThread' is built on 'QObject', so one of the two is always made
+  too soon for the signature of the other. A class body must be able to
+  name a class not made yet, and to know which classes may come to stand
+  there: those of one metaclass, which notices them being made.
+
+    class QObject(BaseObject):
+
+      @overload(BaseMeta.WAIT['QThread'])
+      def moveToThread(self, thread: QThread) -> bool:
+        ...
+
+    class QThread(QObject):
+      ...
+
+  Implementation
+  --------------
+
+  'BaseMeta' holds the descriptor at 'WAIT', and a read gives it bound
+  to the metaclass read through: 'BaseMeta' for 'BaseMeta.WAIT', a
+  metaclass based on it for its own, and the metaclass of a class for a
+  read through that class. 'WAIT[name]' gives the class of the name made
+  by that metaclass or one based on it, and while there is none, a
+  placeholder, the same for every 'WAIT' of the name through that
+  metaclass. A signature naming the placeholder takes no call, since
+  nothing is an instance of it; when the class is made, it takes the
+  place of the placeholder in every signature naming it, in the waiting
+  classes and the classes built on them. From the first 'WAIT' on, the
+  name belongs to one class of the family, and a second is refused with
+  'DuplicateLateClass'.
+
+  Attributes
+  ----------
+
+  __wait_scope__ : type or None
+    The metaclass a bound descriptor was read through.
+  """
+
+  __wait_scope__: Optional[type] = None
+
+  def __get__(self, instance: Any, owner: type) -> Self:
+    """
+    The metaclass read through decides which classes may come to stand
+    for a name, so it must be bound before the subscript.
+
+    Returns
+    -------
+
+    WaitDesc
+      A new descriptor bound to 'owner', the metaclass.
+    """
+    bound = object.__new__(type(self))
+    object.__setattr__(bound, '__wait_scope__', owner)
+    return bound
+
+  def __getitem__(self, lateName: str) -> type:
+    """
+    'SomeMeta.WAIT['Late']' gives the class 'Late' of the family of
+    'SomeMeta', or the placeholder standing for it until it is made.
+
+    Parameters
+    ----------
+
+    lateName : str
+      The name the class goes by; see 'BaseMeta.getLateName'.
+
+    Returns
+    -------
+
+    type
+      The class, or its placeholder.
+
+    Raises
+    ------
+
+    TypeException
+      'lateName' is not text.
+
+    MissingVariable
+      The descriptor was not read through a metaclass.
+
+    DuplicateLateClass
+      Two classes of the family have the name already.
+    """
+    if not isinstance(lateName, str):
+      raise TypeException('lateName', lateName, str)
+    scope = self.__wait_scope__
+    if scope is None:
+      raise MissingVariable(self, '__wait_scope__', type)
+    return _LateRegistry.wait(scope, lateName)

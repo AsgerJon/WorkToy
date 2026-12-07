@@ -414,6 +414,46 @@ class TypeSig:
         newTypes.append(rawType)
     self.__raw_types__ = (*newTypes,)
 
+  def swapType(self, oldType: type, newType: type) -> None:
+    """
+    A class may stand in a signature for another class made later, as the
+    placeholder 'WAIT' of 'worktoy.mcls' gives for a class not made yet.
+    Once the class is made, the signature must match instances of it, and
+    must have been declared with it, so that nothing brings the stand-in
+    back.
+
+    Implementation
+    --------------
+
+    'oldType' is replaced by 'newType' in place, in the entries dispatch
+    matches on and in the declared entries, and so is the inner type of a
+    trailing 'ARGS'. The hash changes, as for 'swapTHIS'.
+
+    Parameters
+    ----------
+
+    oldType : type
+      The class standing in.
+
+    newType : type
+      The class to put in its place.
+    """
+    self.__raw_types__ = self._swapIn(self.getRawTypes(), oldType, newType)
+    declared = self.getDeclaredTypes()
+    self.__declared_types__ = self._swapIn(declared, oldType, newType)
+
+  @staticmethod
+  def _swapIn(types: tuple, oldType: type, newType: type) -> tuple:
+    newTypes = []
+    for rawType in types:
+      if rawType is oldType:
+        newTypes.append(newType)
+      elif isinstance(rawType, ARGS) and rawType.__inner_type__ is oldType:
+        newTypes.append(ARGS[newType])
+      else:
+        newTypes.append(rawType)
+    return (*newTypes,)
+
   def restoreTHIS(self) -> None:
     """
     A clone of a placed dispatcher must resolve 'THIS' to the class it is

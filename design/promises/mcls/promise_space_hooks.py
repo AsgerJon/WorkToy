@@ -27,8 +27,9 @@ class PromiseSpaceHooks(TestCase):
   checks keep running beside it.
 
   From 1.3.0 the order of the hooks is promised as well. The hooks of the
-  base namespace classes run first, 'reservedNameHook', 'nameHook' and
-  'loadSpaceHook' for a 'BaseSpace', then those the namespace class
+  base namespace classes run first, 'reservedNameHook', 'nameHook',
+  'lateClassGuard', 'lateClassHook' and 'loadSpaceHook' for a
+  'BaseSpace', then those the namespace class
   declares itself, in the order declared. Every phase calls them in that
   order, and the first hook claiming a binding ends the round, so the
   hooks after it never see the binding; 'loadSpaceHook' claims every
@@ -107,7 +108,8 @@ class PromiseSpaceHooks(TestCase):
 
     names = [hook.getFieldName() for hook in OrderSpace.classGetHooks()]
     self.assertEqual(names, [
-      'reservedNameHook', 'nameHook', 'loadSpaceHook', 'first', 'second',
+      'reservedNameHook', 'nameHook', 'lateClassGuard', 'lateClassHook',
+      'loadSpaceHook', 'first', 'second',
     ])
 
   def test_claim_hides_from_later_hooks(self) -> None:
@@ -169,7 +171,8 @@ class PromiseSpaceHooks(TestCase):
 
     names = [hook.getFieldName() for hook in EarlySpace.classGetHooks()]
     self.assertEqual(names, [
-      'reservedNameHook', 'nameHook', 'watch', 'loadSpaceHook',
+      'reservedNameHook', 'nameHook', 'lateClassGuard', 'lateClassHook',
+      'watch', 'loadSpaceHook',
     ])
 
     class Early(BaseObject, metaclass=EarlyMeta):

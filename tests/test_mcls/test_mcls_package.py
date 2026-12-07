@@ -16,7 +16,7 @@ class TestMclsPackage(MclsTest):
   """
   The package exports the abstract namespace and metaclass, 'BaseSpace',
   'BaseMeta', 'BaseObject', 'ABCSpace', 'ABCMeta', 'ABCObject' and the
-  'space_hooks' package, and the hooks package exports its eight names.
+  'space_hooks' package, and the hooks package exports its ten names.
   The tests pin the exports and the layering: every metaclass of the
   package is built by 'MetaType', and 'BaseObject' ends its resolution
   order as every worktoy class does.
@@ -37,7 +37,7 @@ class TestMclsPackage(MclsTest):
     expected = [
       'SpaceDesc', 'ReservedNames', 'AbstractSpaceHook', 'FlexCallHook',
       'ReservedNamespaceHook', 'NamespaceHook', 'LoadSpaceHook',
-      'ABCHook',
+      'LateClassGuard', 'LateClassHook', 'ABCHook',
     ]
     self.assertEqual(space_hooks.__all__, expected)
     for name in expected:

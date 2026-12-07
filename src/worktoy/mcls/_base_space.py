@@ -11,7 +11,7 @@ from ..dispatch import TypeSig, Dispatcher
 from ..utilities import maybe
 from ..waitaminute.dispatch import DuplicateSignature
 from . import AbstractNamespace
-from .space_hooks import LoadSpaceHook
+from .space_hooks import LoadSpaceHook, LateClassGuard, LateClassHook
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
   from typing import TypeAlias, Callable, Any, Optional
@@ -89,7 +89,11 @@ class BaseSpace(AbstractNamespace):
   signature, since a signature holding 'THIS' hashes differently once its
   class exists. The signature objects are shared with the dispatchers
   built from them, those of subclasses included, so nothing changes them
-  in place once the class exists.
+  in place once the class exists, but 'swapType', which puts a class
+  made later in the place of the placeholder 'WAIT' gave for it, for
+  every class sharing them at once. 'lateClassGuard' refuses a second
+  class at a name a 'WAIT' names, and 'lateClassHook' settles the
+  placeholders of a class as it is made.
   """
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -108,6 +112,8 @@ class BaseSpace(AbstractNamespace):
   __function_kinds__: Optional[dict[str, list]] = None
 
   #  Public Variables
+  lateClassGuard = LateClassGuard()
+  lateClassHook = LateClassHook()
   loadSpaceHook = LoadSpaceHook()
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -1174,6 +1180,39 @@ class BaseSpace(AbstractNamespace):
       held.append(func)
     existing[name] = held
     self.__fallback_map__ = existing
+
+  def swapType(self, oldType: type, newType: type) -> None:
+    """
+    A placeholder that 'WAIT' gave for a class not made yet stands in
+    the signatures this body declared until that class is made, and must
+    then give way to it here, where the dispatchers of the class and of
+    its subclasses, and the abstract requirements of 'ABCSpace', find the
+    signatures.
+
+    Implementation
+    --------------
+
+    'TypeSig.swapType' runs on every signature this body declared, in
+    place, so every dispatcher and requirement sharing one sees the class.
+
+    Parameters
+    ----------
+
+    oldType : type
+      The placeholder.
+
+    newType : type
+      The class made.
+    """
+    registries = (
+      self.getOverloads(),
+      self.getVariadics(),
+      self.getFlexes(),
+    )
+    for registry in registries:
+      for sigFuncs in registry.values():
+        for sig, _ in sigFuncs:
+          sig.swapType(oldType, newType)
 
   def addFinalizer(self, name: str, func: Callable) -> None:
     """

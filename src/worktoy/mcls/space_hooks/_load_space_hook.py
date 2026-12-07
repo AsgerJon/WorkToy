@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from ...dispatch import overload, abstract, Dispatcher
 from ...waitaminute.meta import OverloadConflict, ReboundOverload
+from .._late_registry import _LateRegistry
 from . import AbstractSpaceHook
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
@@ -132,12 +133,13 @@ class LoadSpaceHook(AbstractSpaceHook):
     #  Copies, since naming the class rewrites 'THIS' in a registered
     #  signature in place: an 'overload' bound in two class bodies would
     #  otherwise hand the second class the signatures the first fixed.
+    #  A placeholder of 'WAIT' whose class is made by now gives way to it.
     for sig, func in val:
-      self.space.addOverload(key, sig(), func)
+      self.space.addOverload(key, _LateRegistry.resolve(sig()), func)
     for sig, func in val.getFlexes():
-      self.space.addFlex(key, sig(), func)
+      self.space.addFlex(key, _LateRegistry.resolve(sig()), func)
     for sig, func in val.getVariadics():
-      self.space.addVariadic(key, sig(), func)
+      self.space.addVariadic(key, _LateRegistry.resolve(sig()), func)
     return True
 
   def _requireHosts(self) -> None:
