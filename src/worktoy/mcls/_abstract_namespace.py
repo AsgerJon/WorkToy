@@ -283,7 +283,13 @@ class AbstractNamespace(dict):
   #  CONSTRUCTORS   # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-  def __init__(self, mcls: AMeta, name: str, bases: Base, **kwargs) -> None:
+  def __init__(
+      self,
+      mcls: AMeta,
+      name_: str,
+      bases_: Base,
+      **kwargs,
+  ) -> None:
     """
     The namespace must know the class it serves before the body runs, so
     its hooks can screen every line.
@@ -300,10 +306,10 @@ class AbstractNamespace(dict):
     mcls : AMeta
       The metaclass creating the class.
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : Base
+    bases_ : Base
       A 'tuple[type, ...]' of the bases of the class statement.
 
     **kwargs
@@ -317,11 +323,11 @@ class AbstractNamespace(dict):
       The bases admit no consistent resolution order.
     """
     self.__metaclass__ = mcls
-    self.__class_name__ = name
-    self.__base_classes__ = [*bases, ]
+    self.__class_name__ = name_
+    self.__base_classes__ = [*bases_, ]
     self.__key_args__ = kwargs or {}
     try:
-      self.__class_mro__ = resolveMRO(*bases, )
+      self.__class_mro__ = resolveMRO(*bases_, )
     except TypeError as typeError:
       #  MRO inconsistency is the only 'TypeError' that 'resolveMRO' is
       #  capable of raising. For this reason, we omit the brittle

@@ -111,7 +111,7 @@ class TestMeta(BaseMeta):
     return debug
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: tuple, **kwargs) -> TestSpace:
+  def __prepare__(mcls, name_: str, bases_: tuple, **kwargs) -> TestSpace:
     """
     The namespace of a test class holds the library's 'doCleanups' and
     'debug' before the first line of the class body runs.
@@ -119,11 +119,14 @@ class TestMeta(BaseMeta):
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : tuple
+    bases_ : tuple
       The bases of the class.
+
+    **kwargs
+      The class keywords.
 
     Returns
     -------
@@ -131,7 +134,7 @@ class TestMeta(BaseMeta):
     TestSpace
       The namespace, with 'doCleanups' and 'debug' bound.
     """
-    space = TestSpace(mcls, name, bases, **kwargs)
+    space = TestSpace(mcls, name_, bases_, **kwargs)
     doCleanups = mcls._doCleanupsFactory()
     space.__setitem__('doCleanups', doCleanups, _root=True)
     debug = mcls._debugFactory()

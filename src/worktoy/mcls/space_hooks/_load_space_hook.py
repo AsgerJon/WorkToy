@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ...dispatch import overload, abstract, Dispatcher
+from ...utilities import textFmt
 from ...waitaminute.meta import OverloadConflict, ReboundOverload
 from .._late_registry import _LateRegistry
 from . import AbstractSpaceHook
@@ -35,19 +36,22 @@ class LoadSpaceHook(AbstractSpaceHook):
   '@staticmethod' is taken out and claimed the same way, and the kind of
   method each binding declares is recorded, for the name and for each
   function; one stack declaring both a classmethod and a staticmethod
-  raises 'MixedMethodKind'. A plain binding at
-  an overloaded name, or an overload at a plainly bound one, raises
-  'OverloadConflict'; binding one 'overload' object twice in a body, as
-  '__radd__ = __add__', raises 'ReboundOverload'. 'postCompilePhase'
-  builds a 'Dispatcher' for every
-  overloaded name of the body or of a base, unless the body defines the
-  name plainly, and writes it into the dictionary. Every class thus has
-  dispatchers of its own. A name holding bound methods beside
-  classmethods or staticmethods takes two: one of the bound methods and
-  the classmethods, reached through an instance, which keeps one of the
-  classmethods and the staticmethods, reached through the class. A bound
-  method is thus not considered through the class, nor a staticmethod
-  through an instance. Where no overload of the name is a bound method,
+  raises 'MixedMethodKind'. An overload at '__get__' is refused, since
+  Python calls what the class holds there without binding it. A plain
+  binding at an overloaded name, or an overload at a plainly bound one,
+  raises 'OverloadConflict'; binding one 'overload' object twice in a
+  body, as '__radd__ = __add__', raises 'ReboundOverload'.
+  'postCompilePhase' builds a 'Dispatcher' for every overloaded name of the
+  body or of a base, unless the body defines the name plainly, and writes
+  it into the dictionary. Every class thus has dispatchers of its own.
+  Beside an inherited '__eq__' it writes the '__hash__' the class
+  inherits, which Python would take away from a class holding '__eq__'
+  alone. A name holding bound methods beside classmethods or
+  staticmethods takes two: one of the bound methods and the classmethods,
+  reached through an instance, which keeps one of the classmethods and
+  the staticmethods, reached through the class. A bound method is thus
+  not considered through the class, nor a staticmethod through an
+  instance. Where no overload of the name is a bound method,
   only its fallback or its finalizer, the dispatcher reached through an
   instance holds the staticmethods as well, so a fallback takes no call
   away from an overload. Any other name takes one dispatcher holding
@@ -105,6 +109,9 @@ class LoadSpaceHook(AbstractSpaceHook):
 
     MixedMethodKind
       The binding is decorated as both a classmethod and a staticmethod.
+
+    TypeError
+      The name is '__get__', which no dispatcher can answer.
     """
     kinds, record = overload.peelMethodKinds(val)
     if not isinstance(record, overload):
@@ -112,6 +119,13 @@ class LoadSpaceHook(AbstractSpaceHook):
         raise OverloadConflict(self.space.getClassName(), key, True)
       self.space.addPlainName(key)
       return False
+    if key == '__get__':
+      infoSpec = """The class body of '%s' overloads '__get__'. Python
+      calls what a class holds at '__get__' itself, without binding it, so
+      no overload would ever be reached. A class based on 'Object', as
+      every 'BaseObject' class is, writes '__instance_get__' instead, which
+      a read through an instance calls."""
+      raise TypeError(textFmt(infoSpec % self.space.getClassName()))
     val = record
     if key in self.space.getPlainNames():
       raise OverloadConflict(self.space.getClassName(), key, False)
@@ -206,7 +220,9 @@ class LoadSpaceHook(AbstractSpaceHook):
     -------
 
     Any
-      'classmethod', 'staticmethod', or 'None' for an instance method.
+      'classmethod', 'staticmethod', or 'None' for an instance method; at
+      a name Python makes a classmethod itself, 'classmethod' when nothing
+      says otherwise, see 'overload.agreeMethodKind'.
     """
     recordKind = record.getMethodKind()
     if recordKind is None:
@@ -269,7 +285,8 @@ class LoadSpaceHook(AbstractSpaceHook):
 
     A name the body defines plainly gets none, since that definition
     overrides the inherited overloads, and so does a name whose every
-    registration a plain definition in a base hides.
+    registration a plain definition in a base hides. '_carryHash' then
+    sees to the hash of a class inheriting '__eq__'.
 
     Parameters
     ----------
@@ -297,11 +314,52 @@ class LoadSpaceHook(AbstractSpaceHook):
       dispatcher = self._buildDispatcher(name)
       if dispatcher is not None:
         compiledSpace[name] = dispatcher
+    self._carryHash(compiledSpace)
     return compiledSpace
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  DOMAIN SPECIFIC  # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
+
+  def _carryHash(self, compiledSpace: dict) -> None:
+    """
+    Python sets '__hash__' to 'None' on a class whose dictionary holds
+    '__eq__' and no '__hash__', taking it for one whose body wrote an
+    equality and no hash to go with it. A class inheriting an overloaded
+    '__eq__' holds a dispatcher of its own there although its body wrote
+    nothing, and must hash as a plain subclass does.
+
+    Implementation
+    --------------
+
+    Where '__eq__' is there and the body did not write it, and nothing
+    gives the class a '__hash__', the class receives what the nearest
+    class along the lookup order holds at '__hash__': the 'None' of an
+    unhashable base included. A class that received its own this way wrote
+    none, and is passed over, as it is in Python, which finds nothing on
+    it; '__carried_hash__' marks it. A body writing '__eq__' itself,
+    overloaded or plainly, is left to Python.
+
+    Parameters
+    ----------
+
+    compiledSpace : dict
+      The dictionary being assembled, holding the dispatchers.
+    """
+    if '__eq__' not in compiledSpace or '__hash__' in compiledSpace:
+      return
+    if self.space.hasOverloads('__eq__'):
+      return
+    if dict.__contains__(self.space, '__eq__'):
+      return
+    own = (
+      cls.__dict__ for cls in self.space._getLookupOrder()
+      if '__carried_hash__' not in cls.__dict__
+    )
+    #  'object' is last in every order and holds one.
+    holder = next(held for held in own if '__hash__' in held)
+    compiledSpace['__hash__'] = holder['__hash__']
+    compiledSpace['__carried_hash__'] = True
 
   def _buildDispatcher(self, name: str) -> Optional[Dispatcher]:
     """

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from ..desc import AttriBox
 from ..mcls import BaseMeta
+from ..mcls._late_registry import _LateRegistry
 from ..utilities import textFmt, joinWords
 from ..waitaminute.keenum import KeeResolveError, KeeWriteOnceError
 from ..waitaminute.keenum import KeeMemberNameError, KeeTypeException
@@ -139,28 +140,40 @@ class KeeFlagsMeta(BaseMeta):
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: Bases, **kw) -> KFSpace:
+  def __prepare__(mcls, name_: str, bases_: Bases, **kw) -> KFSpace:
     """
     The '__prepare__' method returns a 'KeeFlagsSpace' as the class-body
     namespace, in place of the plain 'BaseSpace'.
     """
-    return KFSpace(mcls, name, bases, **kw)
+    return KFSpace(mcls, name_, bases_, **kw)
 
-  def __new__(mcls, name: str, bases: Bases, space: KFSpace, **kw) -> Self:
+  def __new__(
+      mcls,
+      name_: str,
+      bases_: Bases,
+      space_: KFSpace,
+      **kw,
+  ) -> Self:
     """
     The '__new__' method builds the class, records it as the root when
     declared with the class keyword '_root', then gives it its flags,
-    its members and its table of values.
+    its members and its table of values. Where one of them is refused
+    there is no such class, and '_LateRegistry.withdraw' has what waited
+    for it wait again.
     """
     #  The root is marked by the '_root' keyword, never by its name.
     isRoot = True if kw.get('_root', False) else False
-    cls: KFMeta = BaseMeta.__new__(mcls, name, bases, space, **kw)
+    cls: KFMeta = BaseMeta.__new__(mcls, name_, bases_, space_, **kw)
     if isRoot:
       setattr(mcls, '__kee_class__', cls)
     type.__setattr__(cls, '__allow_instantiation__', True)
-    cls._createFlags()
-    cls._createMembers()
-    cls._createValued()
+    try:
+      cls._createFlags()
+      cls._createMembers()
+      cls._createValued()
+    except BaseException:
+      _LateRegistry.withdraw(cls)
+      raise
     type.__setattr__(cls, '__allow_instantiation__', False)
     return cls
 

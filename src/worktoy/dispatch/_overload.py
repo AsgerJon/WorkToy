@@ -25,6 +25,9 @@ if TYPE_CHECKING:  # pragma: no cover, no mutate
   Method: TypeAlias = Callable[..., Any]
   Decorator: TypeAlias = Callable[[Method], Any]
 
+#  The names Python makes classmethods in a class body without being told.
+_IMPLICIT_CLASSMETHODS: tuple = ('__class_getitem__', '__init_subclass__')
+
 
 class overload:  # NOQA
   """
@@ -49,7 +52,8 @@ class overload:  # NOQA
   classmethod, as an alternative constructor taking several kinds of
   argument, or a staticmethod, with '@classmethod' or '@staticmethod'
   written above '@overload', below it, or between two decorators of a
-  stack. Only a class whose metaclass is
+  stack; '__class_getitem__' and '__init_subclass__' are classmethods
+  without it, as Python makes them. Only a class whose metaclass is
   based on 'BaseMeta' has such a namespace; a class whose metaclass comes
   from another library overloads its methods through a metaclass combined
   with 'BaseMeta'. An 'overload' left in the body of any other class is
@@ -140,11 +144,18 @@ class overload:  # NOQA
     One function is one kind of method, so the kinds a stack of decorators
     declares for it must be one kind. A classmethod and a staticmethod in
     one stack would mean something different on each version of Python.
+    Python makes '__class_getitem__' and '__init_subclass__' classmethods
+    without being told, but only where the class body holds a plain
+    function, so an overload or an abstract declaration bound at one of
+    them must be made one here. The name bound in the class body decides
+    that, which a decorator does not know yet.
 
     Implementation
     --------------
 
-    The first kind is compared with every other by identity.
+    The first kind is compared with every other by identity. With no kind
+    declared, the class body, which gives its class name, gets
+    'classmethod' for the two names.
 
     Parameters
     ----------
@@ -154,17 +165,19 @@ class overload:  # NOQA
       'staticmethod'.
 
     name : str
-      The name of the function or of the overloaded name, for the
-      message.
+      The name of the function, or the name the class body binds when
+      'className' is given.
 
     className : str, optional
-      The name of the class whose body declares it, for the message.
+      The name of the class whose body declares it; not given by a
+      decorator, which has no class yet.
 
     Returns
     -------
 
     Any
-      The kind, or 'None' when nothing declares one.
+      The kind, or 'None' for a bound method and where a decorator finds
+      no kind declared.
 
     Raises
     ------
@@ -173,6 +186,8 @@ class overload:  # NOQA
       Two of the kinds disagree.
     """
     if not kinds:
+      if className is not None and name in _IMPLICIT_CLASSMETHODS:
+        return classmethod
       return None
     first = kinds[0]
     for kind in kinds[1:]:

@@ -289,6 +289,20 @@ class TestBaseSpaceInheritance(MclsTest):
     self.assertIs(B.__namespace__.collectMethodKind('f'), classmethod)
     self.assertIs(C.__namespace__.collectMethodKind('f'), classmethod)
     self.assertIsNone(C.__namespace__.collectMethodKind('absent'))
+
+    class Both(BaseObject):
+      @overload(int)
+      def f(self, n: int) -> str:
+        return 'instance'
+
+      @classmethod
+      @overload(str)
+      def f(cls, s: str) -> str:
+        return 'class'
+
+    self.assertIsNone(Both.__namespace__.collectMethodKind('f'))
+    self.assertEqual(Both().f(1), 'instance')
+    self.assertEqual(Both.f('s'), 'class')
     self.assertEqual(B.__namespace__._getInheritedSpaces('f'), [])
     self.assertEqual(C.__namespace__._getInheritedSpaces('f'),
                      [B.__namespace__])

@@ -26,8 +26,15 @@ class PromiseCallbacks(TestCase):
   The method is found by name on the class of the instance at each access, so
   a subclass overriding it is called instead. A method may declare fewer
   parameters than it is passed, and is called as the kind of method it is: a
-  staticmethod receives the value alone. Source: the 'BaseDescriptor'
-  docstring and its example.
+  staticmethod receives the value alone.
+
+  Two limits, as of 1.3.0. The name is that of the function, and a class
+  holding the function under another name is refused as it is created, though
+  a subclass might hold something at the name. And a method declared with
+  '@abstract' is written with the parameters it declares and not with fewer,
+  as 'design/promises/mcls/promise_abstract_classes.py' says of every
+  abstract method. Both are in 'design/refusals/desc/promise_callbacks.py'.
+  Source: the 'BaseDescriptor' docstring and its example.
   """
 
   def test_pre_and_on_set(self) -> None:

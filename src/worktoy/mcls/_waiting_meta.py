@@ -39,6 +39,11 @@ class _WaitingMeta(MetaType, metaclass=MetaType):
   Attributes
   ----------
 
+  __stands_in__ : bool
+    'True'. 'TypeSig.validateTypes' reads it off the class of a declared
+    type and refuses the placeholder as the field type of a box, which
+    nothing would put the class into.
+
   __late_name__ : str
     The name of the class waited for, as the 'WAIT' wrote it.
 
@@ -51,12 +56,21 @@ class _WaitingMeta(MetaType, metaclass=MetaType):
   __waiting_classes__ : list
     Weak references to the classes whose own signatures name the
     placeholder.
+
+  __waiting_signatures__ : list
+    Weak references to those signatures, which name it again when the
+    class is refused after all.
   """
 
+  #  Class Variables
+  __stands_in__: bool = True
+
+  #  Private Variables
   __late_name__: Optional[str] = None
   __late_scope__: Optional[type] = None
   __late_class__: Optional[type] = None
   __waiting_classes__: Optional[list] = None
+  __waiting_signatures__: Optional[list] = None
 
   @classmethod
   def makePlaceholder(mcls, lateName: str, scope: type) -> Self:
@@ -84,6 +98,7 @@ class _WaitingMeta(MetaType, metaclass=MetaType):
     type.__setattr__(placeholder, '__late_name__', lateName)
     type.__setattr__(placeholder, '__late_scope__', scope)
     type.__setattr__(placeholder, '__waiting_classes__', [])
+    type.__setattr__(placeholder, '__waiting_signatures__', [])
     return placeholder
 
   def __call__(cls, *args, **kwargs) -> Never:

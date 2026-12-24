@@ -5,10 +5,11 @@ TestAbstract tests the 'abstract' record of 'worktoy.dispatch'.
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
+from functools import wraps
 from types import FunctionType
 
 from worktoy.core.sentinels import ARGS
-from worktoy.dispatch import abstract, overload
+from worktoy.dispatch import abstract, flexCall, overload
 from worktoy.waitaminute import TypeException
 from worktoy.waitaminute.dispatch import BareOverload
 from worktoy.waitaminute.meta import MixedMethodKind
@@ -57,9 +58,11 @@ class TestAbstract(DispatchTest):
   and does nothing when called. A function with a body is refused, and
   so is anything that is no ordinary function. The record may stand
   under '@classmethod' or '@staticmethod', and at any position among the
-  '@overload' decorators of a stack. The tests pin the blank check, the
-  shape of a function and whether one shape fits another, each position
-  beside '@overload', and where a record may not go.
+  '@overload' decorators of a stack. A wrapper of 'flexCall', as the
+  notification decorators of 'worktoy.desc' hand on, is seen through. The
+  tests pin the blank check, the shape of a function and whether one shape
+  fits another, each position beside '@overload', the function under a
+  wrapper, and where a record may not go.
   """
 
   @staticmethod
@@ -102,6 +105,34 @@ class TestAbstract(DispatchTest):
           abstract(func)
         expected = "The function '%s' under '@abstract' has a body."
         self.assertIn(expected % func.__name__, str(context.exception))
+
+  def test_function_under_flex_call(self) -> None:
+    flexed = flexCall(_dots)
+    self.assertIsNot(flexed, _dots)
+    record = abstract(flexed)
+    self.assertIs(record.__wrapped__, _dots)
+    self.assertEqual(record.__name__, '_dots')
+    self.assertEqual(record.getShape(None), (2, False, (), False))
+    layered = abstract(staticmethod(flexed))
+    self.assertIsInstance(layered, staticmethod)
+    self.assertIs(layered.__func__.__wrapped__, _dots)
+    with self.assertRaises(TypeError) as context:
+      abstract(flexCall(_returns))
+    self.assertIn("The function '_returns' under '@abstract' has a body.",
+                  str(context.exception))
+
+  def test_wrapper_over_flex_call_refused(self) -> None:
+    #  'functools.wraps' copies the marker of 'flexCall' onto a wrapper
+    #  that has a body of its own.
+    @wraps(flexCall(_dots))
+    def wrapper(*args) -> int:
+      return len(args)
+
+    self.assertEqual(wrapper(1, 2), 2)
+    with self.assertRaises(TypeError) as context:
+      abstract(wrapper)
+    self.assertIn("The function '_dots' under '@abstract' has a body.",
+                  str(context.exception))
 
   def test_generator_and_coroutine_refused(self) -> None:
     self.assertEqual([*_generates(None)], [None])

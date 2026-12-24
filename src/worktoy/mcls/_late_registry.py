@@ -10,7 +10,7 @@ import threading
 import weakref
 from typing import TYPE_CHECKING
 
-from ..core.sentinels import ARGS
+from ..core.sentinels import ARGS, THIS
 from ..dispatch import Dispatcher
 from ..waitaminute.meta import DuplicateLateClass
 from ._waiting_meta import _WaitingMeta
@@ -64,9 +64,9 @@ class _LateRegistry:
   @staticmethod
   def lateNameOf(
       mcls: type,
-      module: str,
-      name: str,
-      qualname: str,
+      module_: str,
+      name_: str,
+      qualname_: str,
       **kwargs,
   ) -> str:
     """
@@ -81,8 +81,8 @@ class _LateRegistry:
       #  This branch is reached by the following:
       #  - A namespace of 'BaseSpace' made for a metaclass not based on
       #    'BaseMeta', by hand
-      return name
-    return getLateName(name, module, qualname, **kwargs)
+      return name_
+    return getLateName(name_, module_, qualname_, **kwargs)
 
   @staticmethod
   def _lastOf(lateName: str) -> str:
@@ -260,33 +260,97 @@ class _LateRegistry:
     by another class matching a waited name made since, in another
     thread. The same check serves a class whose namespace bound no
     '__module__' for the guard to read, as one made by calling the
-    metaclass with a plain dictionary without it. Otherwise it is noted
-    with its module and late name; each placeholder its own signatures
-    name takes note of it; and each placeholder whose name matches it,
-    read through a metaclass of its family, gives way to it.
+    metaclass with a plain dictionary without it. It is refused as well
+    if it would leave a class body with two functions at one signature;
+    see '_refuseTwins'. Otherwise it is noted with its module and late
+    name; each placeholder its own signatures name takes note of it, and
+    one whose class was made while the body of this one ran gives way to
+    that class at once; and each placeholder whose name matches it, read
+    through a metaclass of its family, gives way to it.
 
     Raises
     ------
 
     DuplicateLateClass
       Another class matching a waited name was made while this one was.
+
+    DuplicateSignature
+      A body declares two functions at what is now one signature.
     """
     with cls.__lock__:
       cls.guard(type(newClass), module, lateName)
-      #  A placeholder whose class is made gave way to it already, as
-      #  'LoadSpaceHook' registered the signature; see 'resolve'.
-      for placeholder in cls._placeholdersIn(space):
-        placeholder.__waiting_classes__.append(weakref.ref(newClass))
       last = cls._lastOf(lateName)
-      made = cls.__made_classes__.setdefault(last, [])
-      made.append((weakref.ref(newClass), module, lateName))
+      coming = []
       for placeholder in cls.__placeholders__.get(last, ()):
         if placeholder.__late_class__ is not None:
           continue
         if not isinstance(newClass, placeholder.__late_scope__):
           continue
         if cls._matches(module, lateName, placeholder.__late_name__):
-          cls._settle(placeholder, newClass)
+          coming.append(placeholder)
+      #  Before anything is noted, so a refusal leaves no trace.
+      cls._refuseTwins(space, coming, newClass)
+      if len(coming) > 1:
+        #  This branch is reached by the following:
+        #  - Two spellings name the new class, and a class made before may
+        #    have declared a function at each
+        for placeholder in coming:
+          for ref in placeholder.__waiting_classes__:
+            waiting = ref()
+            if waiting is not None:
+              waitingSpace = waiting.__dict__['__namespace__']
+              cls._refuseTwins(waitingSpace, coming, newClass)
+      for sig in cls._signaturesIn(space):
+        for entry in cls._entriesOf(sig):
+          if isinstance(entry, _WaitingMeta):
+            entry.__waiting_signatures__.append(weakref.ref(sig))
+      for placeholder in cls._placeholdersIn(space):
+        placeholder.__waiting_classes__.append(weakref.ref(newClass))
+        late = placeholder.__late_class__
+        if late is not None:
+          #  This branch is reached by the following:
+          #  - The class waited for was made while the body of this one
+          #    ran, after the body wrote the signature
+          cls._swapFor(newClass, placeholder, late)
+      made = cls.__made_classes__.setdefault(last, [])
+      made.append((weakref.ref(newClass), module, lateName))
+      for placeholder in coming:
+        cls._settle(placeholder, newClass)
+
+  @classmethod
+  def withdraw(cls, failed: type) -> None:
+    """
+    A class statement may still fail once its class is noted, as when
+    '__class_init__' of the class or '__subclasshook__' of a base raises.
+    There is then no such class: its name must be free, and what waited
+    for it must wait again.
+
+    Implementation
+    --------------
+
+    The class leaves the table of the classes made, and each placeholder
+    that gave way to it takes its place back in the signatures that named
+    it. A body may name the class by two spellings, so every placeholder
+    is back in its own signatures before the waiting classes are asked,
+    which then finds nothing left to swap and has their dispatchers
+    compiled again.
+    """
+    with cls.__lock__:
+      for made in cls.__made_classes__.values():
+        made[:] = [entry for entry in made if entry[0]() is not failed]
+      returned = []
+      for placeholders in cls.__placeholders__.values():
+        for placeholder in placeholders:
+          if placeholder.__late_class__ is failed:
+            returned.append(placeholder)
+      for placeholder in returned:
+        type.__setattr__(placeholder, '__late_class__', None)
+        for ref in placeholder.__waiting_signatures__:
+          sig = ref()
+          if sig is not None:
+            sig.swapType(failed, placeholder)
+      for placeholder in returned:
+        cls._swapWaiting(placeholder, failed, placeholder)
 
   @classmethod
   def resolve(cls, sig: TypeSig) -> TypeSig:
@@ -301,6 +365,76 @@ class _LateRegistry:
           sig.swapType(entry, late)
     return sig
 
+  @classmethod
+  def settled(cls, sig: TypeSig, space: Any) -> TypeSig:
+    """
+    Two signatures may name one class in two ways: by the class and by the
+    placeholder it took the place of, where it was made while the body of
+    'space' ran, or by 'THIS' and by the placeholder of the class of that
+    body itself. The body and the bases of its class must be compared as
+    their signatures will read once the class is made, or a signature the
+    body writes anew counts as one more, and an abstract one as not
+    written.
+
+    Implementation
+    --------------
+
+    A signature naming no placeholder is returned as it is, and otherwise
+    a copy: with the class in the place of a placeholder whose class is
+    made, and with 'THIS' in the place of one standing for the class whose
+    body 'space' holds. Nothing registered changes, so a class refused
+    later leaves no trace.
+
+    Parameters
+    ----------
+
+    sig : TypeSig
+      A signature of the body, or of a base of its class.
+
+    space : Any
+      The namespace of the body.
+
+    Returns
+    -------
+
+    TypeSig
+      The signature to compare, not to register.
+    """
+    entries = cls._entriesOf(sig)
+    waiting = [entry for entry in entries if isinstance(entry, _WaitingMeta)]
+    if not waiting:
+      return sig
+    out = sig()
+    for placeholder in waiting:
+      late = placeholder.__late_class__
+      if late is not None:
+        out.swapType(placeholder, late)
+      elif cls._standsFor(placeholder, space):
+        out.swapType(placeholder, THIS)
+    return out
+
+  @classmethod
+  def _standsFor(cls, placeholder: type, space: Any) -> bool:
+    """
+    Whether the class whose body 'space' holds will take the place of the
+    placeholder as it is made, by the rule 'noteClass' applies then.
+    """
+    mcls, name = space.getMetaclass(), space.getClassName()
+    if not issubclass(mcls, placeholder.__late_scope__):
+      return False
+    try:
+      module = dict.__getitem__(space, '__module__')
+      qualname = dict.__getitem__(space, '__qualname__')
+    except KeyError:
+      #  This branch is reached by the following:
+      #  - The body has not begun, as where 'ABCSpace' gathers what the
+      #    bases declare abstract at the binding of '__module__'
+      #  - A namespace filled by hand, holding one of the two or neither
+      return False
+    kwargs = space.getKwargs()
+    lateName = cls.lateNameOf(mcls, module, name, qualname, **kwargs)
+    return cls._matches(module, lateName, placeholder.__late_name__)
+
   @staticmethod
   def _entriesOf(sig: TypeSig) -> list:
     out = []
@@ -311,8 +445,8 @@ class _LateRegistry:
         out.append(entry)
     return out
 
-  @classmethod
-  def _placeholdersIn(cls, space: Any) -> list:
+  @staticmethod
+  def _signaturesIn(space: Any) -> list:
     out = []
     registries = (
       space.getOverloads(),
@@ -321,35 +455,100 @@ class _LateRegistry:
     )
     for registry in registries:
       for sigFuncs in registry.values():
-        for sig, _ in sigFuncs:
-          for entry in cls._entriesOf(sig):
-            if isinstance(entry, _WaitingMeta) and entry not in out:
-              out.append(entry)
+        out.extend(sig for sig, _ in sigFuncs)
     return out
+
+  @classmethod
+  def _placeholdersIn(cls, space: Any) -> list:
+    out = []
+    for sig in cls._signaturesIn(space):
+      for entry in cls._entriesOf(sig):
+        if isinstance(entry, _WaitingMeta) and entry not in out:
+          out.append(entry)
+    return out
+
+  @classmethod
+  def _refuseTwins(cls, space: Any, coming: list, newClass: type) -> None:
+    """
+    Two functions of one body at one signature are refused at the line of
+    the second, but two placeholders tell only in the end that they stand
+    for one class, as 'WAIT['Node']' and 'WAIT['graph.Node']' may. The
+    class made must be refused then, or which of the two functions a call
+    reaches would depend on whether its argument is of the class itself or
+    of a subclass.
+
+    Implementation
+    --------------
+
+    The signatures the body of 'space' declared are copied, the copies
+    given the classes in the place of the placeholders, 'newClass' for
+    those in 'coming', and declared again through 'BaseSpace' in a
+    namespace of no class, which applies the rule of a body to them.
+
+    Raises
+    ------
+
+    DuplicateSignature
+      The body declares two functions at what is now one signature.
+    """
+    #  Local import: 'BaseSpace' loads after the hooks that import this.
+    from . import BaseSpace
+    swaps = []
+    for placeholder in cls._placeholdersIn(space):
+      if placeholder in coming:
+        swaps.append((placeholder, newClass))
+      elif placeholder.__late_class__ is not None:
+        swaps.append((placeholder, placeholder.__late_class__))
+    if not swaps:
+      return
+    trial = dict.__new__(BaseSpace)
+    trial.__function_kinds__ = space.getFunctionKinds()
+    roles = (
+      (space.getOverloads(), trial.addOverload),
+      (space.getFlexes(), trial.addFlex),
+      (space.getVariadics(), trial.addVariadic),
+    )
+    for registry, declare in roles:
+      for name, sigFuncs in registry.items():
+        for sig, func in sigFuncs:
+          settled = sig()
+          for placeholder, late in swaps:
+            settled.swapType(placeholder, late)
+          declare(name, settled, func)
 
   @classmethod
   def _settle(cls, placeholder: type, late: type) -> None:
     type.__setattr__(placeholder, '__late_class__', late)
+    cls._swapWaiting(placeholder, placeholder, late)
+
+  @classmethod
+  def _swapWaiting(
+      cls,
+      placeholder: type,
+      oldType: type,
+      newType: type,
+  ) -> None:
     for ref in placeholder.__waiting_classes__:
       waiting = ref()
       if waiting is not None:
-        cls._swapFor(waiting, placeholder, late)
+        cls._swapFor(waiting, oldType, newType)
 
   @classmethod
-  def _swapFor(cls, waiting: type, placeholder: type, late: type) -> None:
+  def _swapFor(cls, waiting: type, oldType: type, newType: type) -> None:
     """
     The class takes the place of the placeholder in the signatures a
-    waiting class declared, which its dispatchers and those of the classes
-    built on it share, and every one of those dispatchers is compiled
-    again at its next call.
+    waiting class declared, or the placeholder that of a class withdrawn.
+    The dispatchers of the waiting class and those of the classes
+    built on it share the signatures, and every one of those dispatchers
+    is compiled again at its next call.
     """
     space = waiting.__dict__['__namespace__']
-    space.swapType(placeholder, late)
+    space.swapType(oldType, newType)
     family = [waiting]
     for member in family:
       for value in [*vars(member).values()]:
         if isinstance(value, Dispatcher):
-          value.swapType(placeholder, late)
+          value.swapType(oldType, newType)
       for subclass in type.__subclasses__(member):
         if subclass not in family:
           family.append(subclass)

@@ -8,7 +8,7 @@ from __future__ import annotations
 from worktoy.core import MetaType
 from worktoy.core.sentinels import THIS, DELETED, ARGS
 from worktoy.dispatch import TypeSig
-from worktoy.mcls import BaseObject
+from worktoy.mcls import BaseMeta, BaseObject
 from worktoy.waitaminute import TypeException, UncheckableType
 from . import DispatchTest, Uncheckable
 
@@ -20,7 +20,9 @@ class TestTypeSigValidate(DispatchTest):
   of anything that is no class, of a sentinel other than 'THIS', of a
   class 'isinstance' refuses, the trailing 'ARGS' with its inner type
   checked, the refusal of an 'ARGS' anywhere else or under
-  'variadic=False', and the message naming a box's subscript.
+  'variadic=False', the message naming a box's subscript, and the
+  stand-in of a class made later, which a signature takes and a box does
+  not.
   """
 
   def test_plain_classes_pass(self) -> None:
@@ -120,6 +122,16 @@ class TestTypeSigValidate(DispatchTest):
     self.assertEqual(context.exception.declaration, '(ARGS[Uncheckable])')
     self.assertIsInstance(context.exception.refusal, TypeError)
     self.assertIn("'Uncheckable' at position 0", str(context.exception))
+
+  def test_late_class_in_signature_and_box(self) -> None:
+    late = BaseMeta.WAIT['ValidateLate']
+    TypeSig.validateTypes(int, late)
+    TypeSig.validateTypes(ARGS[late])
+    TypeSig.validateTypes(BaseObject, declaration='AttriBox[BaseObject]')
+    with self.assertRaises(TypeError) as context:
+      TypeSig.validateTypes(late, declaration='AttriBox[ValidateLate]')
+    self.assertIn("The subscript 'AttriBox[ValidateLate]' names "
+                  "BaseMeta.WAIT['ValidateLate']", str(context.exception))
 
   def test_trailing_args_after_two_entries(self) -> None:
     TypeSig.validateTypes(int, str, ARGS[float])

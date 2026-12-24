@@ -145,6 +145,12 @@ class TestAbstractNamespaceItems(MclsTest):
     self.assertTrue(self.space._isClaimed('b'))
     self.space['a'] = b'2'
     self.assertTrue(self.space._isClaimed('a'))
+    #  A claimed value equal to the one stored before is another value.
+    self.space['c'] = bytearray(b'3')
+    self.assertFalse(self.space._isClaimed('c'))
+    self.space['c'] = b'3'
+    self.assertEqual(self.space['c'], self.space.getShadowSpace()['c'])
+    self.assertTrue(self.space._isClaimed('c'))
 
   def test_in_a_class_statement(self) -> None:
     with self.assertRaises(ClaimedName) as context:

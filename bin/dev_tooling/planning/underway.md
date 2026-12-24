@@ -1,6 +1,6 @@
 # Planned work: `UNDERWAY`
 
-Brought up to date: 2026-12-07.
+Brought up to date: 2026-12-24.
 
 The items of planned work that stand at `UNDERWAY`: being built. It is
 in the tree and in no build.
@@ -36,8 +36,7 @@ hooks more on `BaseSpace`.
 - Level: minor
 - Scale: medium
 - Release: 1.3.0
-- Next: published with the next dev build of 1.3.0; the promise in
-  `design` waits for the author's word
+- Next: published with the next dev build of 1.3.0
 - History:
   - 2026-12-07 UNDERWAY. Asked for by the cutienator session, for the
     author: its abstract overloads naming a class made later were held
@@ -48,3 +47,43 @@ hooks more on `BaseSpace`.
     the module and the qualified name; then, on cutienator's proposals
     and the author's word, the whole late name as the matching rule and
     `getWaitingAt`, tests first, swept again.
+  - 2026-12-24 UNDERWAY. Four flaws fixed: a class made while the body
+    waiting for it runs, a class statement that fails after its class
+    was made, two spellings of one class in one body, and a box of a
+    class not made. Promised in `design` on the author's word, with its
+    refusals and section 8 of the `worktoy.mcls` part of the manual.
+  - 2026-12-24 UNDERWAY. One flaw more, found by the mutation sweep of
+    the day: while a class was compiled, a signature its body wrote and
+    the one its base declared counted as two where they spelled the late
+    class differently, as `THIS` and `WAIT` do in the late class itself.
+    An abstract overload was then reported as not written, and a call
+    reaching the signature through a cast went to the base. Fixed on the
+    author's word, tests first. A base and a subclass spelling a class
+    not made yet in two ways, `WAIT['Node']` and `WAIT['graph.Node']`,
+    still count as two.
+
+## Testing and mutation testing
+
+---
+
+### Sweep `dispatch` and `mcls` whole
+
+The sweeps of 1.2.3 ran over the files whose code changed, each whole.
+The two packages as a whole were last swept on 2026-11-06, before
+several kinds of method and the two fallbacks changed how their files
+work together. A test added for one file may also have left an older
+line without one, with coverage still complete.
+
+- Status: UNDERWAY
+- Level: none
+- Scale: medium
+- Release: 1.3.0
+- Next: published with the next dev build of 1.3.0
+- History:
+  - 2026-11-22 UNDECIDED. Left undone in each sweep of 1.2.3.
+  - 2026-12-24 UNDERWAY. The author asked for mutation testing. Swept
+    whole by Cosmic Ray: `core`, `dispatch`, `desc` and `mcls`, and every
+    leaf file whose code changed since 1.2.3, 5393 mutants. 286 survived,
+    each read against its code: 38 were gaps in the tests, 37 of them
+    recorded as equivalent before, and tests close them all. The files
+    whose code or tests changed were swept again.

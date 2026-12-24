@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, TypeVar, Any
 from collections.abc import Callable
 
 from ..mcls import BaseMeta
+from ..mcls._late_registry import _LateRegistry
 from ..utilities import textFmt, joinWords
 from ..waitaminute import TypeException
 from ..waitaminute.keenum import KeeResolveError, KeeWriteOnceError
@@ -375,15 +376,15 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
   @classmethod
   def __prepare__(
       mcls,
-      name: str,
-      bases: Bases,
+      name_: str,
+      bases_: Bases,
       **kw: Any,
   ) -> KSpace:
     """
     The '__prepare__' method returns a 'KeeSpace' as the class-body
     namespace.
     """
-    return KSpace(mcls, name, bases, **kw)
+    return KSpace(mcls, name_, bases_, **kw)
 
   def __call__(cls: KeeMeta, *args, **kwargs) -> T:
     """
@@ -498,32 +499,51 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
 
   @classmethod
   def __init_subclass__(mcls, **kwargs) -> None:
+    """
+    A metaclass based on this one has a root of its own, built when it is
+    first asked for, and must not read the one of its base. A base listed
+    beside it takes the class keywords meant for it, so they are handed
+    on.
+    """
+    super().__init_subclass__(**kwargs)
     setattr(mcls, '__kee_num__', None)
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  CONSTRUCTORS   # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-  def __new__(mcls, name: str, bases: Bases, space: KSpace, **kw) -> T:
+  def __new__(mcls, name_: str, bases_: Bases, space_: KSpace, **kw) -> T:
     # noinspection PyTypeChecker
-    return super().__new__(mcls, name, bases, space, **kw)
+    return super().__new__(mcls, name_, bases_, space_, **kw)
 
-  def __init__(cls, name: str, bases: Bases, space: KSpace, **kw) -> None:
+  def __init__(
+      cls,
+      name_: str,
+      bases_: Bases,
+      space_: KSpace,
+      **kw,
+  ) -> None:
     """
     The '__init__' method builds the members of the enumeration and the
     tables the lookups read, and then hands over to the inherited
     '__init__', which runs '__class_init__' and notifies each base
     through '__subclasshook__'. Coming last, the hook sees the finished
-    members.
+    members. Where a member is refused there is no such enumeration, and
+    '_LateRegistry.withdraw' has what waited for it wait again, as
+    'BaseMeta.__init__' does for what it runs itself.
     """
-    cls._createSpace()
-    cls._createBase()
-    cls._createMembers()
-    cls._createNamedMembers()
-    cls._createMemberIds()
-    cls._createValuedMembers()
-    cls._validateClassResolve()
-    BaseMeta.__init__(cls, name, bases, space, **kw)
+    try:
+      cls._createSpace()
+      cls._createBase()
+      cls._createMembers()
+      cls._createNamedMembers()
+      cls._createMemberIds()
+      cls._createValuedMembers()
+      cls._validateClassResolve()
+    except BaseException:
+      _LateRegistry.withdraw(cls)
+      raise
+    BaseMeta.__init__(cls, name_, bases_, space_, **kw)
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  DOMAIN SPECIFIC  # # # # # # # # # # # # # # # # # # # # # # # # # # #

@@ -30,6 +30,7 @@ Private, importable but not intended for public use:
 - Agreeable
 - SlowInstance
 - SlowHook
+- Keyed
 
 '_this_sugar_helpers.py' holds the class statements written with the
 decorator spelling '@THIS[Parent].x.onGet', syntax from Python 3.9 on;
@@ -62,6 +63,7 @@ from ._family_meta import FamilyMeta
 from ._agreeable import Agreeable
 from ._slow_instance import SlowInstance
 from ._slow_hook import SlowHook
+from ._keyed import Keyed
 
 __all__ = [
   'CoreTest',

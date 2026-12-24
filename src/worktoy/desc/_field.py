@@ -50,9 +50,11 @@ class Field(BaseDescriptor[T]):
   setter, and nothing else, no surplus being cut. Anything with no
   function to look up by name is refused with 'TypeException', and a
   lambda has no name to look up and is refused; a private name is
-  recorded mangled. Without a getter a read raises 'AccessError', without
-  a setter a write raises 'ReadOnlyError', without a deleter a deletion
-  raises 'ProtectedError'. The decorators return the method unchanged.
+  recorded mangled, and an accessor the class holds under another name
+  than that of its function is refused with 'NamelessCallback'. Without a
+  getter a read raises 'AccessError', without a setter a write raises
+  'ReadOnlyError', without a deleter a deletion raises 'ProtectedError'.
+  The decorators return the method unchanged.
   'Field(other)' copies another field.
   """
 
@@ -103,7 +105,7 @@ class Field(BaseDescriptor[T]):
     F
       The same method.
     """
-    name = self._getCallbackName('GET', callMeMaybe)
+    name = self._takeCallback('GET', callMeMaybe)
     object.__setattr__(self, '__get_key__', name)
     return callMeMaybe
 
@@ -125,7 +127,7 @@ class Field(BaseDescriptor[T]):
       The same method.
     """
     existing = maybe(self.__set_keys__, ())
-    name = self._getCallbackName('SET', callMeMaybe)
+    name = self._takeCallback('SET', callMeMaybe)
     object.__setattr__(self, '__set_keys__', (*existing, name,))
     return callMeMaybe
 
@@ -148,7 +150,7 @@ class Field(BaseDescriptor[T]):
       The same method.
     """
     existing = maybe(self.__delete_keys__, ())
-    name = self._getCallbackName('DELETE', callMeMaybe)
+    name = self._takeCallback('DELETE', callMeMaybe)
     object.__setattr__(self, '__delete_keys__', (*existing, name,))
     return callMeMaybe
 

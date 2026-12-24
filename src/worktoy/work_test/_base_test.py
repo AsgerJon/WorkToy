@@ -387,7 +387,7 @@ class BaseTest(_Temp, metaclass=BaseMeta):
     return str.join('', lines).rstrip()
 
   @classmethod
-  def __class_init__(cls, name: str, bases: tuple, space, **kw) -> None:
+  def __class_init__(cls, name_: str, bases_: tuple, space_, **kw) -> None:
     """
     The report of the failed 'subTest' blocks must run for every test
     class, whatever metaclass builds it and whatever the class does with
@@ -418,18 +418,20 @@ class BaseTest(_Temp, metaclass=BaseMeta):
     so one of those replaced on a class later, or written without
     handing on, loses no report of a block in a test method. A test
     base that writes a '__class_init__' of its own hands on to this
-    one.
+    one, the name, the bases and the namespace by position. The three
+    parameters end in an underscore, so that a class keyword called
+    'name', 'bases' or 'space' is among the keywords.
 
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : tuple
+    bases_ : tuple
       The bases of the class.
 
-    space : BaseSpace
+    space_ : BaseSpace
       The namespace the class body ran in.
 
     **kw

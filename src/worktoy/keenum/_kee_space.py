@@ -159,11 +159,17 @@ class KeeSpace(BaseSpace):
   #  CONSTRUCTORS   # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-  def __init__(self, mcls: type, name: str, bases: Bases, **kwargs) -> None:
+  def __init__(
+      self,
+      mcls: type,
+      name_: str,
+      bases_: Bases,
+      **kwargs,
+  ) -> None:
     self.__enumeration_members__ = dict()
     self.__inherited_members__ = dict()
-    super().__init__(mcls, name, bases, **kwargs)
-    for base in bases:
+    super().__init__(mcls, name_, bases_, **kwargs)
+    for base in bases_:
       try:
         space = type.__getattribute__(base, '__namespace__')
       except AttributeError:

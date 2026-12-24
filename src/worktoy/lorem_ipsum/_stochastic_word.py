@@ -47,7 +47,9 @@ class StochasticWord(StochasticVariable):
 
   '__category_weights__' pairs each tier of words with the weight of
   every word in it. '__class_init__', the class hook 'AbstractMetaclass'
-  calls once a class exists, flattens the tiers, groups the words by
+  calls once a class exists, flattens the tiers through '_weighWords',
+  which leaves out a tier of weight zero and refuses with 'ValueError' a
+  weight below zero and a list with nothing to draw, groups the words by
   length, refuses through '_refuseGaps' with 'ValueError' a length
   missing between the shortest and the longest, and writes onto the class
   a table of each length to its words and their cumulative weights, and
@@ -110,9 +112,9 @@ class StochasticWord(StochasticVariable):
   @classmethod
   def __class_init__(
       cls,
-      name: str,
-      bases: Bases,
-      space: Space,
+      name_: str,
+      bases_: Bases,
+      space_: Space,
       **kwargs,
   ) -> None:
     """
@@ -124,17 +126,18 @@ class StochasticWord(StochasticVariable):
 
     Parameters
     ----------
-    name : str
+    name_ : str
       The name given to the concrete class being created.
-    bases : Bases
+    bases_ : Bases
       The base classes of the concrete class, a 'tuple[type, ...]'.
-    space : Space
+    space_ : Space
       The prepared class body namespace, a 'BaseSpace'.
+    **kwargs
+      The class keywords. The parameters above end in an underscore, so
+      that a keyword called 'name', 'bases' or 'space' reaches the bases
+      as any other does.
     """
-    pairs = []
-    for words, weight in cls.__category_weights__:
-      for word in words:
-        pairs.append((word, weight))
+    pairs = cls._weighWords()
     grouped: dict = dict()
     for word, weight in pairs:
       grouped.setdefault(len(word), []).append((word, weight))
@@ -152,6 +155,35 @@ class StochasticWord(StochasticVariable):
     cls.var = spread / total
     cls.minVal = min(grouped)
     cls.maxVal = max(grouped)
+
+  @classmethod
+  def _weighWords(cls) -> list:
+    """
+    The '_weighWords' method gives each word of '__category_weights__' with
+    the weight of its tier. A tier of weight zero is never drawn from, so
+    its words are left out. A weight that is negative or not finite raises
+    'ValueError', and so does a list leaving no word to draw, since no draw
+    could follow either.
+
+    Returns
+    -------
+    list
+      A 'list[tuple[str, float]]' of the words that may be drawn.
+    """
+    pairs = []
+    for words, weight in cls.__category_weights__:
+      if not 0 <= weight < float('inf'):
+        infoSpec = """StochasticWord class '%s' gives the words of a tier
+        the weight %s. A weight says how often a word is drawn, so it is a
+        finite number, zero or more."""
+        raise ValueError(textFmt(infoSpec % (cls.__name__, weight)))
+      if weight:
+        pairs.extend((word, weight) for word in words)
+    if not pairs:
+      infoSpec = """StochasticWord class '%s' has no word to draw: its
+      '__category_weights__' holds no word of a weight above zero."""
+      raise ValueError(textFmt(infoSpec % cls.__name__))
+    return pairs
 
   @classmethod
   def _refuseGaps(cls, *lengths: int) -> None:

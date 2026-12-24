@@ -1084,7 +1084,8 @@ class Object(metaclass=MetaType):
     """
     An option given by keyword may go by several names, as 'frozen' or
     'readOnly', and must still be read once, checked for its type, and
-    removed from the keywords passed on.
+    removed from the keywords passed on. A type nothing can be checked
+    against must not pass for one that was checked.
 
     Implementation
     --------------
@@ -1094,7 +1095,10 @@ class Object(metaclass=MetaType):
     removed from a copy of the keywords; a second synonym given as well
     stays. A number type admits the narrower number types, 'float' an
     'int' and 'complex' both, and a 'bool' passes as an 'int'. The value is
-    returned as given, not cast.
+    returned as given, not cast. Where no argument is a class, one that is
+    no name either, as 'int | str', is refused, since the value would go
+    unchecked; beside a class it is passed over. Several types are given
+    as several arguments.
 
     Parameters
     ----------
@@ -1116,16 +1120,21 @@ class Object(metaclass=MetaType):
     ------
 
     TypeException
-      A name is present with a value of none of the accepted types.
+      A name is present with a value of none of the accepted types, or an
+      argument is neither a name nor a class and no other is a class.
     """
-    typeArgs, keys = [], []
-    for arg in args:
+    typeArgs, keys, strays = [], [], []
+    for index, arg in enumerate(args):
       if isinstance(arg, type):
         typeArgs.append(arg)
         continue
       if isinstance(arg, str):
         keys.append(arg)
         continue
+      strays.append((index, arg))
+    if strays and not typeArgs:
+      position, stray = strays[0]
+      raise TypeException('args[%d]' % position, stray, str, type)
     if not keys:
       return None, {**kwargs, }
     typeArgs = typeArgs or [object, ]

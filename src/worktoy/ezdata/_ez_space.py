@@ -288,7 +288,7 @@ class EZSpace(BaseSpace):
   #  CONSTRUCTORS   # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-  def __init__(self, mcls: AMeta, name: str, bases: Bases, **kw) -> None:
+  def __init__(self, mcls: AMeta, name_: str, bases_: Bases, **kw) -> None:
     """
     Before the body runs, the namespace must know the fields the class
     inherits: every dataclass along its resolution order contributes the
@@ -313,17 +313,17 @@ class EZSpace(BaseSpace):
     mcls : type
       The metaclass building the class, 'EZMeta' or a subclass.
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : Bases
+    bases_ : Bases
       A 'tuple[EZMeta, ...]' of the bases of the class statement.
 
     **kw
       The class keywords, among them the spellings of 'frozen', 'ordered'
       and 'kwOnly' that 'EZHook.postCompilePhase' reads later.
     """
-    BaseSpace.__init__(self, mcls, name, bases, **kw)
+    BaseSpace.__init__(self, mcls, name_, bases_, **kw)
     for base in reversed(self._getLookupOrder()):
       try:
         space = base.__dict__['__namespace__']

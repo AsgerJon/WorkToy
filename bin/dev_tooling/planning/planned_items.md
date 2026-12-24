@@ -1,6 +1,6 @@
 # Planned work on worktoy
 
-Brought up to date: 2026-12-07.
+Brought up to date: 2026-12-24.
 
 Every piece of planned work is an item, from the first idea until it is
 released or rejected, and so is every release. The items are written by
@@ -14,11 +14,11 @@ file of the new one.
 | status | file | items |
 | --- | --- | ---: |
 | `CONCEPTION` | [conception.md](conception.md) | 13 |
-| `UNDECIDED` | [undecided.md](undecided.md) | 29 |
+| `UNDECIDED` | [undecided.md](undecided.md) | 28 |
 | `REJECTED` | [rejected.md](rejected.md) | 1 |
 | `PENDING` | [pending.md](pending.md) | 6 |
 | `READY` | [ready.md](ready.md) | 2 |
-| `UNDERWAY` | [underway.md](underway.md) | 1 |
+| `UNDERWAY` | [underway.md](underway.md) | 2 |
 | `DEV` | [dev.md](dev.md) | 3 |
 | `RC` | [rc.md](rc.md) | 0 |
 | `LTS` | [lts.md](lts.md) | 5 |
@@ -138,7 +138,7 @@ Items: 1 at `CONCEPTION`, 5 at `UNDECIDED`, 2 at `LTS`.
 
 ### Testing and mutation testing
 
-Items: 4 at `UNDECIDED`.
+Items: 3 at `UNDECIDED`, 1 at `UNDERWAY`.
 
 ### Thread and task safety
 

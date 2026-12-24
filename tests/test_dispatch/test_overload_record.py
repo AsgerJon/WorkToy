@@ -67,6 +67,16 @@ class TestOverloadRecord(DispatchTest):
                   str(context.exception))
     self.assertIsInstance(context.exception, SyntaxError)
 
+  def test_agree_method_kind_python_gives(self) -> None:
+    for name in ('__class_getitem__', '__init_subclass__'):
+      with self.subTest(name=name):
+        self.assertIsNone(overload.agreeMethodKind((), name))
+        kind = overload.agreeMethodKind((), name, 'Owner')
+        self.assertIs(kind, classmethod)
+        kind = overload.agreeMethodKind((staticmethod,), name, 'Owner')
+        self.assertIs(kind, staticmethod)
+    self.assertIsNone(overload.agreeMethodKind((), '__new__', 'Owner'))
+
   def test_function_name(self) -> None:
     self.assertEqual(overload._getFunctionName(_first), '_first')
     bound = partial(_first, None)

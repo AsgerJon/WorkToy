@@ -1,0 +1,89 @@
+"""
+RefusedLateClasses holds the refusals that belong with
+'design.promises.mcls.promise_late_classes'.
+"""
+#  Apache-2.0 license
+#  Copyright (c) 2026 Asger Jon Vistisen
+from __future__ import annotations
+
+from unittest import TestCase
+
+from worktoy.desc import AttriBox
+from worktoy.dispatch import overload
+from worktoy.mcls import BaseMeta, BaseObject
+from worktoy.waitaminute import TypeException
+from worktoy.waitaminute.dispatch import DispatchException
+from worktoy.waitaminute.dispatch import DuplicateSignature
+from worktoy.waitaminute.meta import DuplicateLateClass
+
+
+class RefusedLateClasses(TestCase):
+  """
+  Each of the following is refused, and the exception named is the one
+  raised as of 1.3.0. A second class at a name some 'WAIT' names raises
+  'DuplicateLateClass' before its body runs, and so does a 'WAIT' at a name
+  two classes have already; the end of the module before the name tells
+  them apart. A call whose signature still waits raises
+  'DispatchException'. One body declaring two functions at two spellings of
+  one class, as 'WAIT['Node']' and 'WAIT['graph.Node']', shows only once
+  that class is made, and the statement making it raises
+  'DuplicateSignature'. A 'WAIT' whose class is not made is no field type,
+  so a box of one raises 'TypeError' at the subscript. A name that is no
+  text raises 'TypeException'. Source: the docstrings of 'WaitDesc' and
+  'BaseMeta'.
+  """
+
+  def test_second_class_of_the_name(self) -> None:
+    _ = BaseMeta.WAIT['TakenName']
+
+    class TakenName(BaseObject):
+      pass
+
+    ran = []
+    with self.assertRaises(Exception) as refused:
+      class TakenName(BaseObject):
+        ran.append('the body')
+    self.assertIsInstance(refused.exception, DuplicateLateClass)
+    self.assertEqual(ran, [])
+
+  def test_name_of_two_classes(self) -> None:
+    for module in ('left', 'right'):
+      BaseMeta('SharedName', (BaseObject,), {'__module__': module})
+    with self.assertRaises(Exception) as refused:
+      _ = BaseMeta.WAIT['SharedName']
+    self.assertIsInstance(refused.exception, DuplicateLateClass)
+
+  def test_call_before_the_class(self) -> None:
+    class Early(BaseObject):
+      @overload(BaseMeta.WAIT['NeverMade'])
+      def take(self, item: object) -> None:
+        pass
+
+    with self.assertRaises(Exception) as refused:
+      Early().take(3)
+    self.assertIsInstance(refused.exception, DispatchException)
+
+  def test_two_spellings_of_one_class(self) -> None:
+    class Holder(BaseObject):
+      @overload(BaseMeta.WAIT['SpeltTwice'])
+      def take(self, item: object) -> None:
+        pass
+
+      @overload(BaseMeta.WAIT['shapes.SpeltTwice'])
+      def take(self, item: object) -> None:
+        pass
+
+    with self.assertRaises(Exception) as refused:
+      BaseMeta('SpeltTwice', (BaseObject,), {'__module__': 'shapes'})
+    self.assertIsInstance(refused.exception, DuplicateSignature)
+
+  def test_field_type_of_a_box(self) -> None:
+    with self.assertRaises(Exception) as refused:
+      class Holder(BaseObject):
+        peer = AttriBox[BaseMeta.WAIT['NotMadeYet']]()
+    self.assertIsInstance(refused.exception, TypeError)
+
+  def test_name_that_is_no_text(self) -> None:
+    with self.assertRaises(Exception) as refused:
+      _ = BaseMeta.WAIT[3]
+    self.assertIsInstance(refused.exception, TypeException)

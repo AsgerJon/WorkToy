@@ -105,7 +105,7 @@ class AbstractMetaclass(MetaType, metaclass=MetaType):
   __class_call__: SentinelMeta = METACALL
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: Base, **kwargs) -> ASpace:
+  def __prepare__(mcls, name_: str, bases_: Base, **kwargs) -> ASpace:
     """
     The class body must run in a namespace whose hooks screen it. A
     metaclass based on this one supplies another namespace by
@@ -119,9 +119,9 @@ class AbstractMetaclass(MetaType, metaclass=MetaType):
       The namespace of the class body.
     """
     # noinspection PyTypeChecker
-    return ASpace(mcls, name, bases, **kwargs)
+    return ASpace(mcls, name_, bases_, **kwargs)
 
-  def __new__(mcls, name: str, bases: Base, space: ASpace, **kw) -> AMeta:
+  def __new__(mcls, name_: str, bases_: Base, space_: ASpace, **kw) -> AMeta:
     """
     The class must be created from what the hooks made of the class body,
     and the hooks must see the finished class. A class created by calling
@@ -139,13 +139,13 @@ class AbstractMetaclass(MetaType, metaclass=MetaType):
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : Base
+    bases_ : Base
       A 'tuple[type, ...]' of the bases.
 
-    space : ASpace
+    space_ : ASpace
       The namespace of the class body, or a plain dictionary.
 
     **kw
@@ -157,18 +157,24 @@ class AbstractMetaclass(MetaType, metaclass=MetaType):
     AMeta
       The new class.
     """
-    if not isinstance(space, ASpace):
-      plain = space
-      space = mcls.__prepare__(name, bases, **kw)
+    if not isinstance(space_, ASpace):
+      plain = space_
+      space_ = mcls.__prepare__(name_, bases_, **kw)
       for key, val in dict.items(plain):
-        space[key] = val
-    namespace = space.compile()
-    cls: AMeta = super().__new__(mcls, name, bases, namespace, **kw)
-    for hook in space.getHooks():
+        space_[key] = val
+    namespace = space_.compile()
+    cls: AMeta = super().__new__(mcls, name_, bases_, namespace, **kw)
+    for hook in space_.getHooks():
       cls = maybe(hook.newClassPhase(cls), cls)
     return cls
 
-  def __init__(cls, name: str, bases: Base, space: ASpace, **kwargs) -> None:
+  def __init__(
+      cls,
+      name_: str,
+      bases_: Base,
+      space_: ASpace,
+      **kwargs,
+  ) -> None:
     """
     A class may need to finish itself once it exists, and a base may need
     to accept or refuse each subclass.
@@ -182,11 +188,11 @@ class AbstractMetaclass(MetaType, metaclass=MetaType):
     '__subclasshook__', whose answer is ignored but whose exception
     refuses the class.
     """
-    super().__init__(name, bases, space, **kwargs)
+    super().__init__(name_, bases_, space_, **kwargs)
     if cls.__class_init__ is not METACALL:
       namespace: dict = type.__getattribute__(cls, '__namespace__')
-      cls.__class_init__(name, bases, namespace, **kwargs)
-    type(cls)._notifySubclassHook(cls, *bases)
+      cls.__class_init__(name_, bases_, namespace, **kwargs)
+    type(cls)._notifySubclassHook(cls, *bases_)
 
   def __call__(cls, *args, **kwargs) -> Any:
     if cls.__class_call__ is METACALL:

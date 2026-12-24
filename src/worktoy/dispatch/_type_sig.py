@@ -173,7 +173,11 @@ class TypeSig:
     directly, which are no subclasses of 'Sentinel'. The check must not
     run the class-level instance check of a worktoy class,
     '__class_instancecheck__', which may assume the shape of what it is
-    asked about: nothing in the declaration passed it a value.
+    asked about: nothing in the declaration passed it a value. The
+    placeholder 'WAIT' of 'worktoy.mcls' gives for a class not made yet
+    stands in a signature, which takes the class once it is made. Nothing
+    puts the class into a box, which would refuse every value, so there
+    the placeholder must be refused.
 
     Implementation
     --------------
@@ -184,7 +188,8 @@ class TypeSig:
     class a call passing 'None' is declared with. 'THIS' passes, any other
     class built by 'SentinelMeta' or a metaclass based on it raises
     'TypeError', a class built by a 'MetaType' passes,
-    since 'isinstance' always answers for it, and every other entry is
+    since 'isinstance' always answers for it, unless it is a placeholder
+    declared for a box; see '_refuseStandIn'. Every other entry is
     tried with 'isinstance(None, entry)'. The last entry may be an
     'ARGS' instance, whose inner type is checked instead, unless
     'variadic=False', as the flexible declarations pass since they reorder
@@ -212,7 +217,8 @@ class TypeSig:
       An entry, or the inner type of a final 'ARGS', is not a class.
 
     TypeError
-      An entry is 'None', or a sentinel other than 'THIS'.
+      An entry is 'None', a sentinel other than 'THIS', or, for a box,
+      the placeholder of a class not made yet.
 
     UncheckableType
       An entry, or the inner type of a final 'ARGS', is a class
@@ -243,6 +249,7 @@ class TypeSig:
         #  - The entry is a worktoy class, which answers 'isinstance' as a
         #    plain class does, or through a class-level instance check of
         #    its own
+        cls._refuseStandIn(entry, **kwargs)
         continue
       try:
         isinstance(None, entry)
@@ -255,6 +262,41 @@ class TypeSig:
           **kwargs
           )
         raise exception from typeError
+
+  @staticmethod
+  def _refuseStandIn(entry: type, **kwargs) -> None:
+    """
+    A box whose field type is the placeholder of a class not made yet
+    would refuse every value, one of that very class included, so the
+    subscript must be refused.
+
+    Implementation
+    --------------
+
+    The class of the placeholder says what it is with '__stands_in__',
+    read past any attribute hook, since this package loads before the one
+    that holds it. Without the keyword 'declaration' the entry is one of a
+    signature, and passes.
+
+    Raises
+    ------
+
+    TypeError
+      The entry is a placeholder, and the field type of a box.
+    """
+    try:
+      declaration = kwargs['declaration']
+      _ = type.__getattribute__(type(entry), '__stands_in__')
+    except (KeyError, AttributeError):
+      #  This branch is reached by the following:
+      #  - The entry is one of an overload signature
+      #  - The entry is a worktoy class that is made
+      return
+    infoSpec = """The subscript '%s' names %s, which stands for a class that
+    was not made as the 'WAIT' was read. A 'WAIT' stands in a signature of
+    '@overload', which takes the class once it is made. A box takes a class
+    that is made."""
+    raise TypeError(textFmt(infoSpec % (declaration, entry)))
 
   @classmethod
   def _uncheckable(

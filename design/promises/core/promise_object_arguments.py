@@ -22,7 +22,9 @@ class PromiseObjectArguments(TestCase):
   container. 'hasSentinelArgs' tells whether any argument is a placeholder.
   'getPrivateName' turns the field name 'fooBar' into '__foo_bar__'. The
   mapping is not one to one: 'foo_bar' gives '__foo_bar__' as well, and
-  'dict' gives the '__dict__' Python uses itself. Source: the 'Object'
+  'dict' gives the '__dict__' Python uses itself. A 'BaseObject' class that
+  defines no initializer may refuse its arguments before any are kept, as
+  'design/refusals/mcls/promise_base_object.py' says. Source: the 'Object'
   docstring and the docstrings of 'getContextualSentinels',
   'filterSentinels', 'hasSentinelArgs' and 'getPrivateName'.
   """

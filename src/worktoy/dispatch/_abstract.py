@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from ..utilities import textFmt
 from ..waitaminute import TypeException
+from . import isFlex
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
   from typing import Any, Optional
@@ -354,8 +355,10 @@ class abstract:  # NOQA
 
     The 'classmethod' and 'staticmethod' layers are taken off first. A
     record of '@overload' underneath is asked to put a new 'abstract' in
-    the place of its function, and is returned as it came. A function is
-    checked and recorded, and returned under a layer of the kind it came
+    the place of its function, and is returned as it came. A wrapper
+    'flexCall' made, which a notification decorator of 'worktoy.desc'
+    written below hands on, gives way to the function it wraps. A function
+    is checked and recorded, and returned under a layer of the kind it came
     in.
 
     Parameters
@@ -394,6 +397,8 @@ class abstract:  # NOQA
       return func
     if not isinstance(inner, FunctionType):
       raise TypeException('func', inner, FunctionType)
+    if isFlex(inner):
+      inner = object.__getattribute__(inner, '__wrapped__')
     name: str = inner.__name__
     kind = overload.agreeMethodKind(kinds, name)
     if inner.__code__.co_flags & _CO_GENERATORS:
@@ -445,7 +450,9 @@ class abstract:  # NOQA
     Python calls this method for a record held in the dictionary of a
     new class. 'requireHost' refuses a record whose '__abc_only__' no
     space hook of an abstract class has set, and a record that passes
-    keeps the class as '__declaring_class__'. Before Python 3.12 the
+    keeps the class as '__declaring_class__', unless it has one already,
+    as an abstract '__hash__' that 'LoadSpaceHook' hands on to a class
+    based on the one declaring it. Before Python 3.12 the
     refusal reaches the class statement wrapped in a 'RuntimeError'.
     Python does not call this method for a record under a 'classmethod'
     or 'staticmethod' layer, nor for one a dispatcher holds; in a class
@@ -470,7 +477,8 @@ class abstract:  # NOQA
       No space hook of an abstract class took the record.
     """
     self.requireHost(type(owner), owner.__name__, name)
-    self.__declaring_class__ = owner
+    if self.__declaring_class__ is None:
+      self.__declaring_class__ = owner
 
   def __str__(self, ) -> str:
     return """abstract '%s'""" % self.__name__

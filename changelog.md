@@ -4,7 +4,7 @@ This changelog covers stable releases. Development ('-dev') and release
 candidate ('-rc') builds are not logged on their own; their changes are
 rolled into the release they lead up to.
 
-## [1.3.0] - 2026 December 7
+## [1.3.0] - 2026 December 24
 
 This release adds abstract classes. A class based on the new
 `ABCObject` declares methods with `@abstract`, the classes based on it
@@ -14,12 +14,13 @@ which Python's `abc` cannot ask for. A signature may name a class not
 made yet, through `WAIT` of `BaseMeta`, and an abstract overload at such
 a signature is held to as any other. It also promises three behaviours
 1.2.3 already had, and sets the manual right where it said otherwise.
-Two things that worked in 1.2.3 behave differently. One comes with an
-apology: `int` of a `KeeNum` member, and such a member used as an
-index, give the value of the member where they gave its position. The
-other is the body of a control-flow signal, which no longer takes a
-name such as `__cause__`. Everything else in this release is new. It
-was built test first. The
+A hunt for flaws in the core found a dozen, some of them in what this
+release adds, and all are fixed. One change to what worked in 1.2.3
+comes with an apology: `int` of a `KeeNum` member, and such a member
+used as an index, give the value of the member where they gave its
+position. Most of the others are mistakes that passed without a word
+and are refused now. "Different from 1.2.3, and to know" lists all that
+differs. The release was built test first. The
 suite passes on every Python from 3.7 to 3.15, with every statement and
 branch covered on 3.15, and every file whose code changed since 1.2.3
 was mutation tested after its last change.
@@ -59,7 +60,10 @@ function with no body:
   nothing and gives `None`.
 - Once a class has written a method, the declaration holds no further:
   a class based on it overrides the method as in any class.
-- `@abstract` goes above or below `@classmethod` and `@staticmethod`.
+- `@abstract` goes above or below `@classmethod` and `@staticmethod`,
+  and above or below the notification decorators of a box, as
+  `@box.onSet`, and `GET`, `SET` and `DELETE` of a `Field`. A subclass
+  then writes the callback with all the parameters declared.
 
 ### Abstract overloads
 
@@ -146,9 +150,9 @@ stands in a class body for a class of that name made later:
   class statement matching the name is refused with
   `DuplicateLateClass`, a `TypeError`, as its body binds
   `__qualname__`, before any line of it runs, and so is a `WAIT` at a
-  name that matches two classes of the family already. A name no `WAIT` names is left
-  alone. A program that needs several classes of one name writes a
-  metaclass of its own.
+  name that matches two classes of the family already. A name no `WAIT`
+  names is left alone. A program that needs several classes of one name
+  writes a metaclass of its own.
 - `getLateName` of the metaclass gives the name a class goes by, to
   which its module is joined, from the name, the module, the qualified
   name and the class keywords of the class: the name of the statement,
@@ -163,7 +167,17 @@ stands in a class body for a class of that name made later:
   the call again. A name the class defines plainly, or does not
   overload, waits for nothing.
 
-`WAIT` is not yet among the promises in `design`.
+- A class statement that fails after its class was made, as when a
+  `__subclasshook__` refuses it or a member of an enumeration is
+  declared wrongly, gives the name back, and what waited waits again.
+- One body may not declare two functions at two spellings of one class,
+  as `WAIT['Node']` and `WAIT['graph.Node']`: the statement making the
+  class raises `DuplicateSignature`.
+- `WAIT` stands in a signature. As the field type of a box it raises
+  `TypeError` while its class is not made.
+
+`WAIT` is promised in `design`, and section 8 of the part on
+`worktoy.mcls` in `design/manual.md` shows it at work.
 
 ### New names
 
@@ -178,8 +192,8 @@ stands in a class body for a class of that name made later:
   `worktoy.waitaminute.meta`.
 
 The promises and the refusals for all of it are in `design`, and
-section 7 of the part on `worktoy.mcls` in `design/manual.md` shows it
-at work.
+sections 7 and 8 of the part on `worktoy.mcls` in `design/manual.md`
+show it at work.
 
 ### Promised from 1.3.0: behaviour 1.2.3 already had
 
@@ -321,6 +335,49 @@ its notice.
   `Unknown.Unknown`. The `desc` of that exception is the descriptor
   `Permuter.arrangement`, and no longer the `Permuter`.
 
+### Flaws fixed
+
+Each of these failed, or passed in silence, in 1.2.3:
+
+- **Class keywords called `name`, `bases` or `space`.** A base whose
+  `__init_subclass__` takes one now receives it, in the classes of every
+  package. The class statement failed with "got multiple values for
+  argument 'name'" before:
+
+      class Csv(Plugin, BaseObject, name='csv'): ...
+
+- **The hash of a subclass.** A class overloading `__eq__` and writing
+  `__hash__` lost its hash in every subclass, even an empty one. A
+  subclass now hashes as Python has it inherit. A class writing
+  `__eq__` itself, without `__hash__`, is unhashable as in Python.
+- **Arguments lost without a word.** A class listing an exception, a
+  `dict`, a `list` or a `set` after `BaseObject`, with no `__init__` of
+  its own, took constructor arguments and lost them:
+  `str(DiskError('disk full'))` gave an empty text. It raises
+  `TypeError` now, naming the base to list first.
+- **`__class_getitem__` and `__init_subclass__`** are classmethods when
+  overloaded too, with no `@classmethod` needed, as Python makes them.
+  An overloaded `__get__` could never be reached, and is refused at its
+  line with `TypeError`.
+- **A callback whose name was lost.** A decorator without
+  `functools.wraps` below `@box.onSet` left the box looking for a name
+  the class does not hold, and the first read answered as if the
+  attribute were not there. The class statement raises
+  `NamelessCallback` now.
+- **`THIS[Parent].x` beside an overload of `x`** in the same body
+  replaced the overload in silence. It raises `ReferenceConflict`, as
+  it does beside any other declaration of `x`.
+- **`Object.parseKwargs`** given a type that is no class, as
+  `int | str` or `typing.Callable`, and no class beside it, checked
+  nothing. It raises `TypeException`; several types are several
+  arguments.
+- **`StochasticWord`** refuses at the class statement, with
+  `ValueError`, a weight below zero and a list with no word to draw. A
+  tier of weight zero is never drawn from, and its words no longer count
+  among the lengths.
+- **A metaclass based on `KeeMeta`** hands its class keywords on to the
+  bases listed after it.
+
 ### Different from 1.2.3, and to know
 
 - `int` of a `KeeNum` member, and such a member used as an index, give
@@ -329,8 +386,28 @@ its notice.
 - The body of a control-flow signal binding a dunder that `Exception`
   holds as data, as `__cause__`, `__context__` or `__traceback__`, or
   one that every class has, as `__mro__` or `__name__`, raises
-  `ControlClassError`, where it built in 1.2.3. Nothing else that
-  worked in 1.2.3 behaves differently.
+  `ControlClassError`, where it built in 1.2.3.
+- The mistakes named under "Flaws fixed" raise where they passed:
+  arguments a base after `BaseObject` would lose, a callback the class
+  holds under another name, `THIS[Parent].x` beside an overload of `x`,
+  a `parseKwargs` type that is no class, and a negative weight of a
+  `StochasticWord`. A callback under another name worked in one case,
+  where a subclass held the name it was looked for by; that is refused
+  as well. Nothing else that worked in 1.2.3 behaves differently, but
+  for the two points below.
+- The metaclasses, the namespaces and the `__class_init__` of `BaseTest`
+  and `StochasticWord` call their parameters `name_`, `bases_` and
+  `space_`. A call handing these on by position works as before; one
+  naming them, as `super().__class_init__(name=name, ...)`, does not. A
+  `__class_init__` of your own with a parameter called `name` still
+  cannot be given that class keyword.
+- `@dataclass` on a subclass of a class that overloads `__eq__` and
+  writes `__hash__` finds the inherited hash on the class: with
+  `unsafe_hash=True` it raises `TypeError`, with `frozen=True` it keeps
+  the inherited hash, and with no option the class stays hashable.
+- On Python 3.7 to 3.10, a class built by Python's `abc.ABCMeta` as
+  well, as a sampler of `worktoy.work_test` is, takes no class keyword
+  `name` or `bases`, since `abc` refuses them.
 - `Permuter(5)` is refused as before, and its `TypeException` now lists
   `Arrangement` and `Callable` as what it takes, where it listed
   `Arrangement` and `function`.

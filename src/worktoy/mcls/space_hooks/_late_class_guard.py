@@ -39,8 +39,12 @@ class LateClassGuard(AbstractSpaceHook):
   matches the class and the family has a class matching it already. A
   namespace holding no '__module__' by then, as one filled by hand, is
   left to 'LateClassHook', which makes the same check as the class is
-  created. It claims nothing. A class statement that fails later leaves
-  the name free.
+  created. It claims nothing. A class statement that fails in the body
+  leaves the name free, since no class is made, and so does one that
+  '__class_init__' or a '__subclasshook__' of a base refuses, since
+  'BaseMeta.__init__' then withdraws the class. A class that the
+  '__init__' of a metaclass based on 'BaseMeta' refuses after handing on
+  keeps the name.
   """
 
   def setItemPhase(self, key: str, val: Any, old: Any = None, ) -> bool:

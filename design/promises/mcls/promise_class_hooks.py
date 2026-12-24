@@ -25,7 +25,10 @@ class PromiseClassHooks(TestCase):
   '__class_call__' restores ordinary construction. '__class_init__' runs
   after the class is created, the declaring class included, with its name,
   bases, namespace and class keywords, which reach a plain base's
-  '__init_subclass__' as well. The '__subclasshook__' of each direct base,
+  '__init_subclass__' as well. A '__class_init__' calling its own parameters
+  'name', 'bases' and 'space', as those of the tests do, cannot be given a
+  keyword of one of those names, since Python then has two values for one
+  parameter. The '__subclasshook__' of each direct base,
   its own or inherited, receives each new subclass and may refuse it by
   raising. Source: the 'AbstractMetaclass' docstring and the 'METACALL'
   docstring.
