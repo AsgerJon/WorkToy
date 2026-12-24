@@ -69,6 +69,9 @@ class TestSymbolicName(DescTest):
       _ = name[3]
     self.assertEqual(str(context.exception), '3')
     with self.assertRaises(IndexError) as context:
+      _ = name[4]
+    self.assertEqual(str(context.exception), '4')
+    with self.assertRaises(IndexError) as context:
       _ = name[-4]
     self.assertEqual(str(context.exception), '-1')
     with self.assertRaises(TypeException) as context:

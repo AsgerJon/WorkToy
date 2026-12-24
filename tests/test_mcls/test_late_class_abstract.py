@@ -107,3 +107,33 @@ class TestLateClassAbstract(MclsTest):
         @overload(AbstractLateB)
         def take(first: object, second: object) -> str: ...
     self.assertEqual(context.exception.name, 'take(AbstractLateB)')
+
+  def test_read_before_written_after(self) -> None:
+    late = BaseMeta.WAIT['AbstractLateC']
+
+    class AbstractLateC(BaseObject):
+      pass
+
+    class Model(ABCObject):
+      @overload(AbstractLateC)
+      @abstract
+      def take(self, item: AbstractLateC) -> str: ...
+
+    class Written(Model):
+      @overload(late)
+      def take(self, item: AbstractLateC) -> str:
+        return 'written'
+
+    self.assertEqual(Written.__missing_implementations__, ())
+    self.assertEqual(Written().take(AbstractLateC()), 'written')
+    with self.assertRaises(WrongImplementation) as context:
+      class Wrong(Model):
+        @staticmethod
+        @overload(late)
+        def take(first: object, second: object) -> str: ...
+    self.assertEqual(context.exception.className, 'Wrong')
+    self.assertEqual(context.exception.name, 'take(AbstractLateC)')
+    self.assertEqual(context.exception.declared,
+                     'a method taking 1 by position')
+    self.assertEqual(context.exception.written,
+                     'a staticmethod taking 2 by position')

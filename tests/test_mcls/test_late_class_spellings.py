@@ -119,6 +119,22 @@ class TestLateClassSpellings(MclsTest):
     self.assertEqual(str(context.exception.sig), '<TypeSig: [SpellF]>')
     self.assertIn('SpellF', str(context.exception))
 
+  def test_read_before_written_after(self) -> None:
+    late = BaseMeta.WAIT['SpellM']
+    made = make('SpellM', 'shapes')
+    ran = []
+    with self.assertRaises(DuplicateSignature) as context:
+      class Holder(BaseObject):
+        take = overload(made)(first)
+        ran.append('first')
+        take = overload(late)(second)
+        ran.append('second')  # pragma: no cover, no mutate
+    self.assertEqual(ran, ['first'])
+    self.assertIs(context.exception.existing, first)
+    self.assertIs(context.exception.duplicate, second)
+    self.assertEqual(str(context.exception.sig), '<TypeSig: [SpellM]>')
+    self.assertIn('SpellM', str(context.exception))
+
   def test_two_metaclasses(self) -> None:
     class SpellMeta(BaseMeta):
       pass

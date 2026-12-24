@@ -11,6 +11,7 @@ from ..dispatch import TypeSig, Dispatcher
 from ..utilities import maybe
 from ..waitaminute.dispatch import DuplicateSignature
 from . import AbstractNamespace
+from ._late_registry import _LateRegistry
 from .space_hooks import LoadSpaceHook, LateClassGuard, LateClassHook
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
@@ -628,8 +629,9 @@ class BaseSpace(AbstractNamespace):
   ) -> None:
     for sig, func in more:
       own = self._kindIn(kinds, func)
+      settled = _LateRegistry.settled(sig, self)
       for existing, held, __ in collected:
-        if existing != sig:
+        if _LateRegistry.settled(existing, self) != settled:
           continue
         if self._mayMeet(self._kindIn(kinds, held), own):
           break
@@ -646,7 +648,9 @@ class BaseSpace(AbstractNamespace):
 
     The body comes first at distance 0, then each namespace from
     '_getInheritedSpaces' at its position; a signature equal to one
-    gathered already is skipped, so the nearer class keeps it.
+    gathered already is skipped, so the nearer class keeps it. Two that
+    name one late class in two ways are equal; see
+    '_LateRegistry.settled'.
 
     Parameters
     ----------
@@ -716,10 +720,10 @@ class BaseSpace(AbstractNamespace):
     kinds = self._gatherFunctionKinds(spaces, name)
     for distance, space in enumerate(spaces):
       for sig, func in space.getFlexes().get(name, []):
-        bag = sig.getBag()
+        bag = _LateRegistry.settled(sig, self).getBag()
         own = self._kindIn(kinds, func)
         for existing, held, __ in out:
-          if existing.getBag() != bag:
+          if _LateRegistry.settled(existing, self).getBag() != bag:
             continue
           if self._mayMeet(self._kindIn(kinds, held), own):
             break

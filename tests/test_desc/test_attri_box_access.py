@@ -83,6 +83,14 @@ class TestAttriBoxAccess(DescTest):
     self.assertIs(first.func, _helper)
     self.assertIs(first.kind, int)
 
+  def test_first_of_several_arguments(self) -> None:
+    class Owner:
+      p = AttriBox[Part](Part(9), 'docs')
+
+    first, text = Owner.__dict__['p'].getPosArgs()
+    self.assertEqual(text, 'docs')
+    self.assertEqual(Owner().p.getPosArgs(), (first, 'docs'))
+
   def test_placeholder_prevents_copy(self) -> None:
     class Owner:
       p = AttriBox[Part](THIS)

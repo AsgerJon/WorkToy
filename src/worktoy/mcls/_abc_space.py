@@ -12,6 +12,7 @@ from ..core.sentinels import ARGS
 from ..dispatch import overload, abstract, CallMeMaybe
 from ..waitaminute.meta import WrongImplementation
 from . import AbstractNamespace, BaseSpace
+from ._late_registry import _LateRegistry
 from .space_hooks import ABCHook
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
@@ -110,8 +111,14 @@ class ABCSpace(BaseSpace):
       #  - The body registered nothing of that sort at the name
       return []
 
-  @staticmethod
-  def _sameSignature(role: str, first: TypeSig, second: TypeSig) -> bool:
+  def _sameSignature(self, role: str, sig: TypeSig, other: TypeSig) -> bool:
+    """
+    Whether two signatures registered as 'role' are one, a class made
+    later counting as itself however each of them names it; see
+    '_LateRegistry.settled'.
+    """
+    first = _LateRegistry.settled(sig, self)
+    second = _LateRegistry.settled(other, self)
     if role == 'flex':
       #  This branch is reached by the following:
       #  - A flexible declaration of more than three classes, which is

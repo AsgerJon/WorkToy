@@ -418,23 +418,6 @@ and the filler value of `Arrangement.inverse`.
 - History:
   - 2026-11-06 UNDECIDED. Pointed at by the mutation sweeps.
 
----
-
-### Sweep `dispatch` and `mcls` whole
-
-The sweeps of 1.2.3 ran over the files whose code changed, each whole.
-The two packages as a whole were last swept on 2026-11-06, before
-several kinds of method and the two fallbacks changed how their files
-work together.
-
-- Status: UNDECIDED
-- Level: none
-- Scale: medium
-- Release: none
-- Next: the author says whether both are swept whole before 1.3.0
-- History:
-  - 2026-11-22 UNDECIDED. Left undone in each sweep of 1.2.3.
-
 ## Reviews of the source
 
 ---

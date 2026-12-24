@@ -10,7 +10,7 @@ import threading
 import weakref
 from typing import TYPE_CHECKING
 
-from ..core.sentinels import ARGS
+from ..core.sentinels import ARGS, THIS
 from ..dispatch import Dispatcher
 from ..waitaminute.meta import DuplicateLateClass
 from ._waiting_meta import _WaitingMeta
@@ -364,6 +364,76 @@ class _LateRegistry:
         if late is not None:
           sig.swapType(entry, late)
     return sig
+
+  @classmethod
+  def settled(cls, sig: TypeSig, space: Any) -> TypeSig:
+    """
+    Two signatures may name one class in two ways: by the class and by the
+    placeholder it took the place of, where it was made while the body of
+    'space' ran, or by 'THIS' and by the placeholder of the class of that
+    body itself. The body and the bases of its class must be compared as
+    their signatures will read once the class is made, or a signature the
+    body writes anew counts as one more, and an abstract one as not
+    written.
+
+    Implementation
+    --------------
+
+    A signature naming no placeholder is returned as it is, and otherwise
+    a copy: with the class in the place of a placeholder whose class is
+    made, and with 'THIS' in the place of one standing for the class whose
+    body 'space' holds. Nothing registered changes, so a class refused
+    later leaves no trace.
+
+    Parameters
+    ----------
+
+    sig : TypeSig
+      A signature of the body, or of a base of its class.
+
+    space : Any
+      The namespace of the body.
+
+    Returns
+    -------
+
+    TypeSig
+      The signature to compare, not to register.
+    """
+    entries = cls._entriesOf(sig)
+    waiting = [entry for entry in entries if isinstance(entry, _WaitingMeta)]
+    if not waiting:
+      return sig
+    out = sig()
+    for placeholder in waiting:
+      late = placeholder.__late_class__
+      if late is not None:
+        out.swapType(placeholder, late)
+      elif cls._standsFor(placeholder, space):
+        out.swapType(placeholder, THIS)
+    return out
+
+  @classmethod
+  def _standsFor(cls, placeholder: type, space: Any) -> bool:
+    """
+    Whether the class whose body 'space' holds will take the place of the
+    placeholder as it is made, by the rule 'noteClass' applies then.
+    """
+    mcls, name = space.getMetaclass(), space.getClassName()
+    if not issubclass(mcls, placeholder.__late_scope__):
+      return False
+    try:
+      module = dict.__getitem__(space, '__module__')
+      qualname = dict.__getitem__(space, '__qualname__')
+    except KeyError:
+      #  This branch is reached by the following:
+      #  - The body has not begun, as where 'ABCSpace' gathers what the
+      #    bases declare abstract at the binding of '__module__'
+      #  - A namespace filled by hand, holding one of the two or neither
+      return False
+    kwargs = space.getKwargs()
+    lateName = cls.lateNameOf(mcls, module, name, qualname, **kwargs)
+    return cls._matches(module, lateName, placeholder.__late_name__)
 
   @staticmethod
   def _entriesOf(sig: TypeSig) -> list:
