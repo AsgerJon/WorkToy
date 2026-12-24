@@ -144,20 +144,26 @@ class KeeFlagsSpace(BaseSpace):
   #  CONSTRUCTORS   # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
-  def __init__(self, mcls: KFMType, name: str, bases: Bases, **kw) -> None:
+  def __init__(
+      self,
+      mcls: KFMType,
+      name_: str,
+      bases_: Bases,
+      **kw,
+  ) -> None:
     """
     The '__init__' method records the flags of every flags class among
     the bases, in their order. Only a class built by 'KeeFlagsMeta' has
     flags; a plain mixin with an attribute named 'flags' contributes
     none.
     """
-    BaseSpace.__init__(self, mcls, name, bases, **kw)
+    BaseSpace.__init__(self, mcls, name_, bases_, **kw)
     #  Local import: 'KeeFlagsMeta' loads after this file in the package.
     from . import KeeFlagsMeta
     #  The root is marked by the '_root' keyword, never by its name.
     if kw.get('_root', False):
       return
-    for base in bases:
+    for base in bases_:
       if isinstance(base, KeeFlagsMeta):
         for flag in base.flags:
           self.addBaseFlag(flag)

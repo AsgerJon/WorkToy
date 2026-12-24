@@ -16,9 +16,12 @@ from worktoy.mcls import BaseObject, BaseMeta
 class RefusedBaseObject(TestCase):
   """
   Each of the following is refused, and the exception named is the one raised
-  as of 1.2.3. A class defining no initializer refuses constructor arguments
-  with Python's own 'TypeError', as a plain class does. Source: the
-  docstrings of 'BaseObject', 'BaseMeta' and the 'mcls' package.
+  as of 1.3.0. A class defining no initializer refuses constructor arguments
+  with Python's own 'TypeError', as a plain class does. Where a base listed
+  after 'BaseObject' would lose the arguments, as an exception, a 'dict', a
+  'list' or a 'set' does, they are refused with a 'TypeError' naming that
+  base; listed before 'BaseObject', it receives them. Source: the docstrings
+  of 'BaseObject', 'BaseMeta' and the 'mcls' package.
   """
 
   def test_no_initializer(self) -> None:
@@ -28,6 +31,19 @@ class RefusedBaseObject(TestCase):
     with self.assertRaises(Exception) as refused:
       Point(1)
     self.assertIsInstance(refused.exception, TypeError)
+
+  def test_arguments_a_later_base_would_lose(self) -> None:
+    cases = (
+      (Exception, 'disk full'), (dict, {'a': 1}), (list, [1]), (set, {1}),
+    )
+    for base, argument in cases:
+      with self.subTest(base=base.__name__):
+        class Late(BaseObject, base):
+          pass
+
+        with self.assertRaises(Exception) as refused:
+          Late(argument)
+        self.assertIsInstance(refused.exception, TypeError)
 
   def test_abc_1(self) -> None:
     with self.assertRaises(Exception) as refused:

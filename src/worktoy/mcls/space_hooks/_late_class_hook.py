@@ -22,7 +22,8 @@ class LateClassHook(AbstractSpaceHook):
   waiting class and in every class built on it, before the class can
   have a single object, so no call is lost by waiting. A class whose
   own signatures name a placeholder must be known to it, to be settled
-  later. And two class statements at a waited name running at once in
+  later, or at once where the class waited for was made while the body
+  still ran. And two class statements at a waited name running at once in
   two threads, both past the guard, must give one class and one refusal.
 
   Implementation
@@ -33,12 +34,13 @@ class LateClassHook(AbstractSpaceHook):
   metaclass says from the name, module, qualified name and class
   keywords of the class. The registry refuses it with
   'DuplicateLateClass' when another class matching a waited name was
-  made since its guard passed, notes it with its module and late name,
-  notes it with each placeholder its own signatures name, and settles
-  each placeholder whose name matches it, read through a metaclass of
-  its family: the class takes the place of the placeholder
-  in the signatures of the waiting classes, and every dispatcher sharing
-  them is compiled again at its next call.
+  made since its guard passed, and with 'DuplicateSignature' when it
+  would leave a class body with two functions at one signature. It notes
+  the class with its module and late name, notes it with each placeholder
+  its own signatures name, and settles each placeholder whose name
+  matches it, read through a metaclass of its family: the class takes the
+  place of the placeholder in the signatures of the waiting classes, and
+  every dispatcher sharing them is compiled again at its next call.
   """
 
   def newClassPhase(self, cls: Any) -> Any:
@@ -50,6 +52,9 @@ class LateClassHook(AbstractSpaceHook):
 
     DuplicateLateClass
       Another class of a waited name was made while this one was.
+
+    DuplicateSignature
+      A body declares two functions at what is now one signature.
     """
     space = self.space
     mcls = space.getMetaclass()

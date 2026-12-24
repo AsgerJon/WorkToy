@@ -5,6 +5,8 @@ TestParseKwargs tests 'Object.parseKwargs' from 'worktoy.core'.
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
+from typing import Union
+
 from worktoy.core import Object
 from worktoy.waitaminute import TypeException
 from . import CoreTest
@@ -17,8 +19,9 @@ class TestParseKwargs(CoreTest):
   'parseKwargs' takes the names and types in any order. The tests pin
   the first synonym winning, the removal, the refusal of a wrong type
   naming every accepted type, the widening of 'float' and 'complex' to
-  the narrower numbers, 'bool' passing as 'int', and the two ways of
-  finding nothing.
+  the narrower numbers, 'bool' passing as 'int', the two ways of finding
+  nothing, and the refusal of a type that is no class where no class is
+  left to check the value against.
   """
 
   def test_first_name_taken_and_removed(self) -> None:
@@ -58,6 +61,29 @@ class TestParseKwargs(CoreTest):
   def test_unused_positional_ignored(self) -> None:
     value, rest = Object.parseKwargs('key', 5, int, key=1)
     self.assertEqual(value, 1)
+
+  def test_union_alone_refused(self) -> None:
+    union = Union[int, str]
+    for given in ({'x': []}, {'x': 1}, {}):
+      with self.subTest(given=given):
+        with self.assertRaises(TypeException) as context:
+          Object.parseKwargs('x', union, **given)
+        self.assertEqual(context.exception.varName, 'args[1]')
+        self.assertIs(context.exception.actualObject, union)
+        self.assertIs(context.exception.actualType, type(union))
+        self.assertEqual(context.exception.expectedTypes, (str, type))
+        self.assertIn("'args[1]'", str(context.exception))
+        self.assertIn("'str' or 'type'", str(context.exception))
+
+  def test_first_argument_of_no_use_named(self) -> None:
+    with self.assertRaises(TypeException) as context:
+      Object.parseKwargs(5, 'x', Union[int, str], x=1)
+    self.assertEqual(context.exception.varName, 'args[0]')
+    self.assertEqual(context.exception.actualObject, 5)
+    self.assertIs(context.exception.actualType, int)
+    self.assertEqual(context.exception.expectedTypes, (str, type))
+    self.assertIn("received object: 5 of type 'int'",
+                  str(context.exception))
 
   def test_wrong_type_refused(self) -> None:
     with self.assertRaises(TypeException) as context:

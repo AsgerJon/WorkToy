@@ -70,8 +70,8 @@ class ABCMeta(BaseMeta):
   __chained_hooks__: tuple = ('__class_call__',)
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: Types, **kwargs) -> ABCSpace:
-    return ABCSpace(mcls, name, bases, **kwargs)
+  def __prepare__(mcls, name_: str, bases_: Types, **kwargs) -> ABCSpace:
+    return ABCSpace(mcls, name_, bases_, **kwargs)
 
   def __call__(cls, *args, **kwargs) -> Any:
     """

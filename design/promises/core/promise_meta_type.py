@@ -7,7 +7,12 @@ from __future__ import annotations
 
 from unittest import TestCase
 
-from worktoy.core import MetaType
+from worktoy.core import MetaType, Object
+from worktoy.ezdata import EZData
+from worktoy.keenum import KeeFlags, KeeNum
+from worktoy.lorem_ipsum import StochasticWord
+from worktoy.mcls import ABCObject, BaseObject
+from worktoy.work_test import BaseTest
 
 
 class PromiseMetaType(TestCase):
@@ -15,8 +20,12 @@ class PromiseMetaType(TestCase):
   'MetaType' is the metaclass every worktoy class and metaclass is built
   on. A class it builds takes keyword arguments in its class statement,
   and a base whose '__init_subclass__' takes one of them receives it,
-  without the "takes no keyword arguments" error for the rest. The class
-  keeps the namespace its body ran in as '__namespace__', and its
+  without the "takes no keyword arguments" error for the rest. From 1.3.0
+  that holds for a keyword called 'name', 'bases' or 'space' as well, in
+  the classes of every package, enumerations and dataclasses included; a
+  class built by Python's 'abc.ABCMeta' too, as a sampler is, takes 'name'
+  and 'bases' from Python 3.11 on, since 'abc' refuses them before. The
+  class keeps the namespace its body ran in as '__namespace__', and its
   '__annotations__' are its own, not those of a base. A metaclass a
   project builds on 'MetaType' together with a metaclass of another
   library runs the '__init__' of both, in either order, and a namespace
@@ -39,6 +48,26 @@ class PromiseMetaType(TestCase):
 
     self.assertEqual(Plugin.tags, ['reader'])
     self.assertIsInstance(Thing, MetaType)
+
+  def test_keywords_a_metaclass_has_parameters_for(self) -> None:
+    class Plugin:
+      received = {}
+
+      def __init_subclass__(
+          cls, name=None, bases=None, space=None, **kwargs,
+      ) -> None:
+        Plugin.received = {'name': name, 'bases': bases, 'space': space}
+        super().__init_subclass__(**kwargs)
+
+    worktoyBases = (Object, BaseObject, ABCObject, KeeNum, KeeFlags, EZData,
+                    StochasticWord, BaseTest)
+    for base in worktoyBases:
+      for keyword in ('name', 'bases', 'space'):
+        with self.subTest(base=base.__name__, keyword=keyword):
+          class Thing(Plugin, base, **{keyword: 'csv'}):
+            pass
+
+          self.assertEqual(Plugin.received[keyword], 'csv')
 
   def test_namespace_kept(self) -> None:
     class Settings(metaclass=MetaType):

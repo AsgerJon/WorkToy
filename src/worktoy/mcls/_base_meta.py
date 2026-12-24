@@ -45,21 +45,62 @@ class BaseMeta(AbstractMetaclass):
   ----------
 
   WAIT : WaitDesc
-    Stands in a class body for a class made later.
+    Stands in a signature of '@overload' for a class made later.
   """
 
   WAIT = WaitDesc()
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: Types, **kwargs) -> BSpace:
-    return BSpace(mcls, name, bases, **kwargs)
+  def __prepare__(mcls, name_: str, bases_: Types, **kwargs) -> BSpace:
+    return BSpace(mcls, name_, bases_, **kwargs)
+
+  def __init__(
+      cls,
+      name_: str,
+      bases_: Types,
+      space_: BSpace,
+      **kwargs,
+  ) -> None:
+    """
+    By the time '__class_init__' of a class and '__subclasshook__' of its
+    bases run, the class has taken the place of the placeholders that
+    waited for it. Where one of them refuses the class by raising, there
+    is no such class, and what waited for it must wait again.
+
+    Implementation
+    --------------
+
+    The class is handed on to 'AbstractMetaclass.__init__', which runs
+    both. Whatever that raises goes through once '_LateRegistry.withdraw'
+    has taken the class back.
+
+    Parameters
+    ----------
+
+    name_ : str
+      The name of the class.
+
+    bases_ : Types
+      A 'tuple[type, ...]' of the bases of the class statement.
+
+    space_ : BSpace
+      The namespace of the class body, or a plain dictionary.
+
+    **kwargs
+      The class keywords.
+    """
+    try:
+      super().__init__(name_, bases_, space_, **kwargs)
+    except BaseException:
+      _LateRegistry.withdraw(cls)
+      raise
 
   @classmethod
   def getLateName(
       mcls,
-      name: str,
-      module: str,
-      qualname: str,
+      name_: str,
+      module_: str,
+      qualname_: str,
       **kwargs,
   ) -> str:
     """
@@ -82,18 +123,19 @@ class BaseMeta(AbstractMetaclass):
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the class statement.
 
-    module : str
+    module_ : str
       The module of the class, as the body binds it at '__module__'.
 
-    qualname : str
+    qualname_ : str
       The qualified name of the class, as the body binds it at
       '__qualname__'.
 
     **kwargs
-      The keywords of the class statement.
+      The keywords of the class statement. An override calling its
+      parameter 'name' refuses a class keyword of that name.
 
     Returns
     -------
@@ -101,7 +143,7 @@ class BaseMeta(AbstractMetaclass):
     str
       The name the class goes by: the name of the statement.
     """
-    return name
+    return name_
 
   @classmethod
   def getWaiting(mcls) -> tuple[str, ...]:

@@ -90,8 +90,9 @@ class BaseSpace(AbstractNamespace):
   class exists. The signature objects are shared with the dispatchers
   built from them, those of subclasses included, so nothing changes them
   in place once the class exists, but 'swapType', which puts a class
-  made later in the place of the placeholder 'WAIT' gave for it, for
-  every class sharing them at once. 'lateClassGuard' refuses a second
+  made later in the place of the placeholder 'WAIT' gave for it, or the
+  placeholder back where that class is refused after all, for every class
+  sharing them at once. 'lateClassGuard' refuses a second
   class at a name a 'WAIT' names, and 'lateClassHook' settles the
   placeholders of a class as it is made.
   """
@@ -1187,7 +1188,8 @@ class BaseSpace(AbstractNamespace):
     the signatures this body declared until that class is made, and must
     then give way to it here, where the dispatchers of the class and of
     its subclasses, and the abstract requirements of 'ABCSpace', find the
-    signatures.
+    signatures. Where the class is refused after all, the placeholder
+    must come back.
 
     Implementation
     --------------
@@ -1199,10 +1201,10 @@ class BaseSpace(AbstractNamespace):
     ----------
 
     oldType : type
-      The placeholder.
+      The placeholder, or the class refused.
 
     newType : type
-      The class made.
+      The class made, or the placeholder coming back.
     """
     registries = (
       self.getOverloads(),

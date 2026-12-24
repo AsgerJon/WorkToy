@@ -50,8 +50,9 @@ class WaitDesc:
   signature naming the placeholder takes no call, since nothing is an
   instance of it; when the class is made, it takes the place of the
   placeholder in every signature naming it, in the waiting classes and
-  the classes built on them. From the first 'WAIT' on, the
-  name belongs to one class of the family, and a second class matching
+  the classes built on them. A box is refused with a placeholder as its
+  field type, since only a signature is settled. From the first 'WAIT' on,
+  the name belongs to one class of the family, and a second class matching
   it is refused with 'DuplicateLateClass', and so is a 'WAIT' at a name
   that matches two classes already.
 

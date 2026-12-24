@@ -1,6 +1,6 @@
 # Planned work: `DEV`
 
-Brought up to date: 2026-12-07.
+Brought up to date: 2026-12-24.
 
 The items of planned work that stand at `DEV`: published in a dev build.
 
@@ -57,6 +57,11 @@ the item under keenum below it, added on 2026-11-28, and the item
   - 2026-12-07 DEV. The item 'Let a signature name a class made later'
     joined it, at UNDERWAY under Overloads, built on the branch
     `late-classes`.
+  - 2026-12-24 DEV. A hunt for flaws in the non-leaf core found twelve,
+    and the work on them a few more in the leaf packages, all fixed on
+    the author's word, tests first. The promises and refusals, the
+    manual and the changelog follow them, and the changed code was swept
+    by Cosmic Ray. In the tree, not yet published.
 
 ## Abstract classes
 

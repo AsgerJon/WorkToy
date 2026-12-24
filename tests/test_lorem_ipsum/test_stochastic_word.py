@@ -17,8 +17,9 @@ class TestStochasticWord(LoremTest):
   and as a source of a word of any length it holds, analysed once at the
   class statement. The tests pin the statistics, the table by length,
   the three ways to draw, the refusal of a missing length, a subclass
-  with words of its own, and the refusal of a gap at the class
-  statement.
+  with words of its own, a tier of weight zero, and the refusal at the
+  class statement of a gap, of a weight no draw can follow and of a list
+  with nothing to draw.
   """
 
   def test_statistics_at_the_class(self) -> None:
@@ -124,6 +125,45 @@ class TestStochasticWord(LoremTest):
       StochasticWord._refuseGaps(2, 4)
     self.assertIn("'StochasticWord' has words of lengths from 2 to 4, but "
                   "none of length 3.", str(context.exception))
+
+  def test_impossible_weight_refused(self) -> None:
+    for weight in (-0.5, -1, float('nan'), float('inf')):
+      with self.subTest(weight=weight):
+        with self.assertRaises(ValueError) as context:
+          class Odd(StochasticWord):
+            __category_weights__ = ((('ab',), 1.0), (('abc',), weight))
+
+        self.assertIn("'Odd' gives the words of a tier the weight %s."
+                      % weight, str(context.exception))
+        self.assertIn('zero or more', str(context.exception))
+
+  def test_nothing_to_draw_refused(self) -> None:
+    lists = ((), (((), 1.0),), ((('ab', 'abc'), 0.0), (('abcd',), 0)))
+    for weights in lists:
+      with self.subTest(weights=weights):
+        with self.assertRaises(ValueError) as context:
+          class Mute(StochasticWord):
+            __category_weights__ = weights
+
+        self.assertIn("'Mute' has no word to draw", str(context.exception))
+
+  def test_tier_of_weight_zero(self) -> None:
+    class Plain(StochasticWord):
+      __category_weights__ = (
+        (('ab', 'abc'), 1.0), (('xyz', 'abcdef'), 0), (('q',), 0.0),
+      )
+
+    self.assertEqual((Plain.minVal, Plain.maxVal), (2, 3))
+    self.assertAlmostEqual(Plain.mean, 2.5)
+    self.assertEqual(Plain().byLengths, {2: ('ab',), 3: ('abc',)})
+    with self.assertRaises(IndexError) as context:
+      Plain().realizeLength(6)
+    self.assertEqual(str(context.exception), "Found no words of length '6'!")
+    with self.assertRaises(ValueError) as context:
+      class Holed(StochasticWord):
+        __category_weights__ = ((('ab', 'abcd'), 1.0), (('abc',), 0.0))
+
+    self.assertIn('none of length 3.', str(context.exception))
 
   def test_random_lengths(self) -> None:
     self.randomInteger = IntSampler(4, 12, seed=self.__sampler_seed__)

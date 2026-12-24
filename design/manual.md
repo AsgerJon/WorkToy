@@ -737,7 +737,14 @@ a balance cannot be negative
   value)`.
 - The method must be a method of the class, `__audit` style names
   included. A lambda has no name to find and is refused with
-  `NamelessCallback`.
+  `NamelessCallback`. So is a method the class holds under another name
+  than that of its function, which a decorator without `functools.wraps`
+  leaves when it is written below `@balance.onSet`; that one is refused as
+  the class is created, wrapped in a `RuntimeError` before Python 3.12.
+- An abstract class, as in section 7 of the `worktoy.mcls` part, may leave
+  the method to its subclasses: `@balance.onSet` above `@abstract` or
+  below it. The subclass then writes it with all the parameters declared,
+  not with fewer.
 
 
 ### 4. `FixBox`: set once
@@ -1343,6 +1350,10 @@ never at the first call:
   `@runtime_checkable`, is refused with `UncheckableType`.
 - One body declaring the same signature twice for a name is refused with
   `DuplicateSignature`.
+- An `@overload` at `__get__` is refused with a `TypeError`: Python calls
+  what a class holds there without binding it, so no overload would be
+  reached. A descriptor based on `Object` writes `__instance_get__`, as in
+  the core part.
 - An `@overload` in a class not built by `BaseMeta` is refused with a
   `TypeError` as the class is created, which Python wraps in a
   `RuntimeError` before 3.12. Calling what `@overload` returns is
@@ -1409,6 +1420,7 @@ Contents:
 5. Combining with another library's metaclass
 6. Namespace hooks of your own
 7. Abstract classes: `ABCObject` and `@abstract`
+8. A class made later: `WAIT`
 
 
 ### 1. `BaseObject`
@@ -1438,7 +1450,29 @@ Point takes no arguments
 
 A plain base listed after `BaseObject`, as `threading.Thread`, is
 initialized as in a plain class, without arguments; a base whose
-`__init__` requires arguments goes before `BaseObject`.
+`__init__` requires arguments goes before `BaseObject`. So does an
+exception, a `dict`, a `list` or a `set`, which would lose its arguments
+behind `BaseObject`:
+
+```
+>>> class DiskError(Exception, BaseObject):
+...   pass
+>>> str(DiskError('disk full'))
+'disk full'
+>>> class LostError(BaseObject, Exception):
+...   pass
+>>> try:
+...   LostError('disk full')
+... except TypeError:
+...   print('list Exception first')
+list Exception first
+
+```
+
+As of 1.3, a class that lists it last and has no `__init__` of its own
+refuses the arguments with a `TypeError` naming that base. With an
+`__init__` of its own it decides itself what goes where, and
+`super().__init__` then reaches `BaseObject` first.
 
 
 ### 2. A class that behaves as an object: the class hooks
@@ -1522,7 +1556,10 @@ the class keywords. A plugin registry is the usual use:
 
 It runs for `Plugin` itself, so a registry wanting subclasses only
 skips the base by hand. A class keyword reaches `__class_init__` and the
-`__init_subclass__` of a plain base alike.
+`__init_subclass__` of a plain base alike. Python has one value for each
+parameter, so a hook written as above cannot be given a class keyword
+called `name`, `bases` or `space`; one that should call its parameters
+otherwise, as `name_`.
 
 A base's `__subclasshook__` receives each new subclass as it is
 created, and refuses it by raising whatever fits. Each direct base is
@@ -1878,6 +1915,77 @@ A few more things to know:
   `BaseMeta` refuses every form. A plain Python class has nothing of
   worktoy to ask with, and Python passes no word to a record under
   `@classmethod` or `@staticmethod`, so there that form goes unnoticed.
+
+
+### 8. A class made later: `WAIT`
+
+Two classes may need each other. A `Widget` is moved to a `Window`, and a
+`Window` is itself a `Widget`, so there is no `Window` yet when the
+signature in `Widget` is written. From 1.3, `BaseMeta.WAIT['Window']`
+stands there for it:
+
+```
+>>> class Widget(BaseObject):
+...   @overload(BaseMeta.WAIT['Window'])
+...   def moveTo(self, window):
+...     return 'moved to ' + window.title
+>>> class Window(Widget):
+...   title = 'the main window'
+>>> Widget().moveTo(Window())
+'moved to the main window'
+
+```
+
+As `Window` is made, it takes its place in the signature, for `Widget` and
+for every class based on it. Before that the signature takes no call. The
+two classes may be in two files, imported in either order.
+
+**Where may it stand?** In a signature of `@overload`, in
+`overload.flex` and in `ARGS` as well, abstract overloads included. A box
+is built from its field type, so `AttriBox[BaseMeta.WAIT['Window']]` is
+refused with `TypeError` for as long as there is no `Window`.
+
+**What if two classes have the same name?** Write the end of the module
+before it. `WAIT['graph.Node']` names the `Node` of the file `graph.py`, on
+its own or in a package, and no other. A name some `WAIT` names belongs to
+one class: a second one is refused with `DuplicateLateClass` before its
+body runs, and so is a `WAIT` at a name two classes have already.
+
+**Has the class come?** A misspelled name waits for ever, and the calls it
+should take are refused with `DispatchException`. Once everything is
+imported, `BaseMeta.getWaiting()` gives the names whose class never came.
+`getWaitingAt` asks for one overloaded name of one class, and `getLates`
+gives the classes that were waited for and came:
+
+```
+>>> class Guest(BaseObject):
+...   @overload(BaseMeta.WAIT['Hotell'])
+...   def stayAt(self, hotel):
+...     return 'checked in'
+>>> class Hotel(BaseObject):
+...   pass
+>>> 'Hotell' in BaseMeta.getWaiting(), Guest.getWaitingAt('stayAt')
+(True, ('Hotell',))
+>>> Window in BaseMeta.getLates()
+True
+
+```
+
+A few more things to know:
+
+- `BaseMeta.WAIT` names a class built by `BaseMeta` or by a metaclass
+  based on it. A metaclass of your own has a `WAIT` too, which names the
+  classes of that metaclass and of those based on it.
+- A library whose classes go by names its modules do not spell, as
+  `Qt.QTimer`, says so on its metaclass, with the classmethod
+  `getLateName(mcls, name, module, qualname, **kwargs)`. It is called by
+  position and gives the name `WAIT` finds the class by.
+- A class statement that fails gives the name back, and what waited goes
+  on waiting.
+- One body may not declare two functions at two spellings of one class, as
+  `WAIT['Node']` and `WAIT['graph.Node']`. Only the class shows that the
+  two are one, so the statement making it is refused with
+  `DuplicateSignature`.
 
 ## `worktoy.keenum`
 
@@ -2862,7 +2970,10 @@ wins, in the order you gave the names, and a second synonym stays among
 the other keywords. A `float` accepts an `int`, a `complex` accepts
 both, and a `bool` passes as an `int`; the value comes back as given,
 not converted. A value of no accepted type is refused with
-`TypeException`.
+`TypeException`. An accepted type is a class, and several are given as
+several arguments: `int, str`, not `int | str`. A union, or
+`typing.Callable`, with no class beside it is refused with
+`TypeException` too, since the value would go unchecked.
 
 
 ### 7. Sentinels
@@ -3006,6 +3117,25 @@ Mind the second keyword. Plain Python would end the class statement
 with "takes no keyword arguments" for any keyword left over; worktoy
 absorbs what no class takes, so a misspelled keyword is dropped
 without a word.
+
+From 1.3, a keyword may also be called `name`, `bases` or `space`, in the
+classes of every package, enumerations and dataclasses included:
+
+```
+>>> class Named:
+...   def __init_subclass__(cls, name=None, **kwargs):
+...     cls.label = name
+...     super().__init_subclass__(**kwargs)
+>>> class CsvReader(Named, metaclass=MetaType, name='csv'):
+...   pass
+>>> CsvReader.label
+'csv'
+
+```
+
+The one exception is a class built by Python's `abc.ABCMeta` as well, as a
+sampler of `worktoy.work_test` is: before Python 3.11, `abc` refuses
+`name` and `bases` itself.
 
 And a metaclass of another library combines with a worktoy one in
 either order. Python runs only the first `__init__` of a combined
@@ -3887,8 +4017,8 @@ each imports from its group:
   `OverloadReference` (`SyntaxError`); `PhantomBoxError` and
   `DescriptorException` (`Exception`).
 - `worktoy.waitaminute.meta`, the metaclasses: `IllegalInstantiation`,
-  `MissingImplementation`, `DuplicateSentinel`, `ControlClassError`
-  (`TypeError`); `DelException`, `QuestionableSyntax`, `ReservedName`,
+  `MissingImplementation`, `DuplicateSentinel`, `DuplicateLateClass`,
+  `ControlClassError` (`TypeError`); `DelException`, `QuestionableSyntax`, `ReservedName`,
   `UnboundClassHook`, `OverloadConflict`, `ReboundOverload`,
   `MixedMethodKind`, `ClaimedName`, `ShadowedClassHook`, `SlotsRefused`,
   `WrongImplementation` (`SyntaxError`); `DuplicateHook`,
@@ -4182,7 +4312,9 @@ True
 ```
 
 - The weight belongs to each word, so a longer list weighs more in
-  total.
+  total. A list of weight zero is never drawn from, which turns it off. A
+  weight below zero is refused with `ValueError` at the class statement,
+  and so is a class left with no word to draw.
 - The lengths must leave no gap between the shortest and the longest
   word, since any length in that range may be drawn; a gap is refused
   with `ValueError` at the class statement.

@@ -56,6 +56,9 @@ FAMILY = {
     'SlotsRefused': SyntaxError,
     'DuplicateSentinel': TypeError,
     'ControlClassError': TypeError,
+    'MissingImplementation': TypeError,
+    'WrongImplementation': SyntaxError,
+    'DuplicateLateClass': TypeError,
   },
   'worktoy.waitaminute.dispatch': {
     'BareOverload': TypeError,

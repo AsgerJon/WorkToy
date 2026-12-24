@@ -39,6 +39,8 @@ Private, importable but not intended for public use:
 - SlowSpaceHook
 - SlowSpace
 - SlowMeta
+- Keyed
+- Moody
 """
 #  Apache-2.0 license
 #  Copyright (c) 2026 Asger Jon Vistisen
@@ -73,6 +75,8 @@ from ._tag import Tag
 from ._slow_space_hook import SlowSpaceHook
 from ._slow_space import SlowSpace
 from ._slow_meta import SlowMeta
+from ._keyed import Keyed
+from ._moody import Moody
 
 __all__ = [
   'MclsTest',

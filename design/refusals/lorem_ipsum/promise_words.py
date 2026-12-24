@@ -14,10 +14,11 @@ from worktoy.lorem_ipsum import StochasticWord
 class RefusedWords(TestCase):
   """
   Each of the following is refused, and the exception named is the one raised
-  as of 1.2.3. A length no word has raises 'IndexError'. A list of words
+  as of 1.3.0. A length no word has raises 'IndexError'. A list of words
   missing a length between its shortest and longest raises 'ValueError' at
-  the class statement. Source: the docstrings of 'StochasticWord' and
-  'Clause'.
+  the class statement, and so does a weight below zero, or a list leaving
+  no word of a weight above zero. Source: the docstrings of
+  'StochasticWord' and 'Clause'.
   """
 
   def test_default_words(self) -> None:
@@ -35,3 +36,11 @@ class RefusedWords(TestCase):
       class Gappy(StochasticWord):
         __category_weights__ = ((('fig', 'banana'), 1.0),)
     self.assertIsInstance(refused.exception, ValueError)
+
+  def test_weights_refused(self) -> None:
+    for weights in ((('fig',), -1.0),), ((('fig',), 0.0),), ():
+      with self.subTest(weights=weights):
+        with self.assertRaises(Exception) as refused:
+          class Mute(StochasticWord):
+            __category_weights__ = weights
+        self.assertIsInstance(refused.exception, ValueError)

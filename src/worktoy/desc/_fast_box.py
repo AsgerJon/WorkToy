@@ -223,7 +223,8 @@ class FastBox(Generic[T]):
     ------
 
     TypeError
-      'fieldType' is a sentinel other than 'THIS'.
+      'fieldType' is a sentinel other than 'THIS', or what 'WAIT' of
+      'worktoy.mcls' gives for a class not made yet.
 
     UncheckableType
       'fieldType' is a class 'isinstance' refuses.

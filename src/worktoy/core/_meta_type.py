@@ -304,7 +304,13 @@ class MetaType(type):
 
   #  The 'mmcls' parameter refers this being a meta-metaclass
   #  noinspection PyMethodParameters
-  def __new__(mmcls, name: str, bases: Bases, space: Space, **kw) -> MType:
+  def __new__(
+      mmcls,
+      name_: str,
+      bases_: Bases,
+      space_: Space,
+      **kw,
+  ) -> MType:
     """
     A metaclass based on 'MetaType' that reimplements '__new__' still
     needs the class it creates to accept keywords in its class statement
@@ -326,18 +332,22 @@ class MetaType(type):
     Both entries are written, and '__namespace__' removed, with the methods
     of 'dict', past the '__setitem__' and '__delitem__' of a namespace that
     refuses or records names, as 'ControlSpace' refuses them, so such a
-    namespace sees the names of the class body alone.
+    namespace sees the names of the class body alone. The parameters end in
+    an underscore, here and wherever a metaclass, a namespace or a class
+    hook of the library takes the class keywords beside them, so that a
+    class keyword called 'name', 'bases' or 'space' reaches the bases as in
+    plain Python.
 
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : Bases
+    bases_ : Bases
       A 'tuple[type, ...]' of the bases of the class statement.
 
-    space : Space
+    space_ : Space
       A 'dict[str, Any]', or a subclass of dict, holding the class body.
 
     **kw
@@ -349,25 +359,25 @@ class MetaType(type):
     MetaType
       The new class.
     """
-    lastBase = (bases or (object,))[-1]
+    lastBase = (bases_ or (object,))[-1]
     if not isinstance(lastBase, MetaType) and lastBase is not _Chill:
-      bases: tuple[type, ...] = (*bases, _Chill)
-    bases: tuple[type, ...] = (*(b for b in bases if b is not object),)
-    spaceState: bool = True if '__namespace__' in space else False
-    ownAnnotations = _DefinedAnnotationsBehaviour.fromNamespace(space)
+      bases_: tuple[type, ...] = (*bases_, _Chill)
+    bases_: tuple[type, ...] = (*(b for b in bases_ if b is not object),)
+    spaceState: bool = True if '__namespace__' in space_ else False
+    ownAnnotations = _DefinedAnnotationsBehaviour.fromNamespace(space_)
     #  'ownAnnotations' is 'None' only for a class whose body provides a
     #  custom value at '__annotations__' itself, anything but a plain dict
     #  or an entry of another class; that value stays as it is.
     if ownAnnotations is not None:
-      dict.__setitem__(space, '__annotations__', ownAnnotations)
+      dict.__setitem__(space_, '__annotations__', ownAnnotations)
     if not spaceState:
-      dict.__setitem__(space, '__namespace__', space)
-    cls = super().__new__(mmcls, name, bases, space, **kw)
+      dict.__setitem__(space_, '__namespace__', space_)
+    cls = super().__new__(mmcls, name_, bases_, space_, **kw)
     if not spaceState:
-      dict.__delitem__(space, '__namespace__')
+      dict.__delitem__(space_, '__namespace__')
     return cls
 
-  def __init__(cls, name: str, bases: Bases, space: Space, **kw) -> None:
+  def __init__(cls, name_: str, bases_: Bases, space_: Space, **kw) -> None:
     """
     A project may combine a worktoy metaclass with a metaclass of another
     library that does its own work in '__init__', such as recording every
@@ -394,17 +404,17 @@ class MetaType(type):
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : Bases
+    bases_ : Bases
       A 'tuple[type, ...]' of the bases of the class statement.
 
-    space : Space
+    space_ : Space
       A 'dict[str, Any]', or a subclass of dict, holding the class body.
 
     **kw
       The class keywords, passed on to the next '__init__'.
     """
     type.__setattr__(cls, '__skip_hash__', False)
-    super(MetaType, type(cls)).__init__(cls, name, bases, space, **kw)
+    super(MetaType, type(cls)).__init__(cls, name_, bases_, space_, **kw)

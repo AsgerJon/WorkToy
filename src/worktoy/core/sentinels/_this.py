@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from . import Sentinel
+from ...utilities import maybe
 from ...waitaminute import TypeException, MissingVariable
 from ...waitaminute.desc import DanglingAlias, ReferenceConflict
 from ...waitaminute.desc import OverloadReference
@@ -133,18 +134,20 @@ class _SetDescriptorName:
     The clone must not replace a descriptor the body of the subclass
     declares at the same name, or that declaration would be lost without
     a word. Only what the body itself bound counts, not what a hook of its
-    namespace added to the class. A body binding the very clone the
-    reference gave, as a decorator of the descriptor that hands the
-    descriptor back makes it do, declares nothing else.
+    namespace added to the class, and it counts as well where a hook
+    claimed the binding, as it claims an '@overload'. A body binding the
+    very clone the reference gave, as a decorator of the descriptor that
+    hands the descriptor back makes it do, declares nothing else.
 
     Implementation
     --------------
 
     The body is the namespace object 'MetaType' keeps under
     '__namespace__', whose dictionary holds the names the body bound and
-    a hook did not claim; a class built by 'type' keeps none, and its own
-    dictionary is the body. A name found there counts unless the class
-    holds the clone itself at it.
+    a hook did not claim, and whose '__shadow_space__', on a namespace
+    with hooks, holds the claimed ones too; a class built by 'type' keeps
+    none, and its own dictionary is the body. A name found in either
+    counts unless the class holds the clone itself at it.
 
     Parameters
     ----------
@@ -163,7 +166,14 @@ class _SetDescriptorName:
     body = sub.__dict__.get('__namespace__', None)
     if not isinstance(body, dict):
       body = sub.__dict__
-    if name not in body:
+    try:
+      shadow = object.__getattribute__(body, '__shadow_space__')
+    except AttributeError:
+      #  This branch is reached by the following:
+      #  - The class was built by 'type', or by a metaclass whose
+      #    namespace runs no hooks, as 'MetaType' alone
+      shadow = None
+    if name not in body and name not in maybe(shadow, ()):
       return False
     held = sub.__dict__.get(name, None)
     return False if held is self.getNewDescriptor() else True

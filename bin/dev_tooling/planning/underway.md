@@ -1,6 +1,6 @@
 # Planned work: `UNDERWAY`
 
-Brought up to date: 2026-12-07.
+Brought up to date: 2026-12-24.
 
 The items of planned work that stand at `UNDERWAY`: being built. It is
 in the tree and in no build.
@@ -36,8 +36,7 @@ hooks more on `BaseSpace`.
 - Level: minor
 - Scale: medium
 - Release: 1.3.0
-- Next: published with the next dev build of 1.3.0; the promise in
-  `design` waits for the author's word
+- Next: published with the next dev build of 1.3.0
 - History:
   - 2026-12-07 UNDERWAY. Asked for by the cutienator session, for the
     author: its abstract overloads naming a class made later were held
@@ -48,3 +47,8 @@ hooks more on `BaseSpace`.
     the module and the qualified name; then, on cutienator's proposals
     and the author's word, the whole late name as the matching rule and
     `getWaitingAt`, tests first, swept again.
+  - 2026-12-24 UNDERWAY. Four flaws fixed: a class made while the body
+    waiting for it runs, a class statement that fails after its class
+    was made, two spellings of one class in one body, and a box of a
+    class not made. Promised in `design` on the author's word, with its
+    refusals and section 8 of the `worktoy.mcls` part of the manual.

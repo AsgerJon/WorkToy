@@ -18,7 +18,7 @@ from worktoy.waitaminute.dispatch import BareOverload, DuplicateSignature
 class RefusedOverloadRefusals(TestCase):
   """
   Each of the following is refused, and the exception named is the one raised
-  as of 1.2.3. A mistaken declaration fails at its line or as the class is
+  as of 1.3.0. A mistaken declaration fails at its line or as the class is
   created, never at the first call. '@overload' without parentheses raises
   'BareOverload'. An entry that is no class raises 'TypeException', and
   'None' a 'TypeError', since a call passing 'None' is declared with
@@ -28,8 +28,9 @@ class RefusedOverloadRefusals(TestCase):
   '@overload' in a class whose metaclass is not based on 'BaseMeta' raises
   'TypeError' as the class is created, wrapped by the interpreter in a
   'RuntimeError' before Python 3.12, and calling the record an '@overload'
-  returns raises 'TypeError'. Source: the docstrings of 'overload' and
-  'overload.flex'.
+  returns raises 'TypeError'. An '@overload' at '__get__', which Python calls
+  without binding it, raises 'TypeError' at its line. Source: the docstrings
+  of 'overload', 'overload.flex' and 'LoadSpaceHook'.
   """
 
   def test_bare(self) -> None:
@@ -91,6 +92,14 @@ class RefusedOverloadRefusals(TestCase):
         def f(self, x: int) -> None:
           pass
     self.assertIsInstance(refused.exception, (TypeError, RuntimeError))
+
+  def test_get_overloaded(self) -> None:
+    with self.assertRaises(Exception) as refused:
+      class Reader(BaseObject):
+        @overload(object, type)
+        def __get__(self, instance: object, owner: type) -> None:
+          pass
+    self.assertIsInstance(refused.exception, TypeError)
 
   def test_record_called(self) -> None:
     record = overload(int)(lambda self, x: x)

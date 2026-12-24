@@ -19,6 +19,7 @@ Private, importable but not intended for public use:
 - Particle
 - Config
 - CountingBox
+- makeBlank, makeStacks
 """
 #  Apache-2.0 license
 #  Copyright (c) 2026 Asger Jon Vistisen
@@ -35,6 +36,7 @@ from ._circle import Circle
 from ._particle import Particle
 from ._config import Config
 from ._counting_box import CountingBox
+from ._blank_callbacks import makeBlank, makeStacks
 
 __all__ = [
   'DescTest',

@@ -24,7 +24,10 @@ class DuplicateSignature(WorkToyException, TypeError):
   DuplicateSignature is raised when a 'Dispatcher' receives a second
   function registration under a 'TypeSig' it already has on file. A
   second fallback or a second finalizer at one name raises it too, with
-  the role in place of the signature, since neither has one.
+  the role in place of the signature, since neither has one. Two functions
+  declared at two spellings of one class not made yet, as
+  'WAIT['Node']' and 'WAIT['graph.Node']', raise it as that class is
+  made.
 
   Attributes
   ----------

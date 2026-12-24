@@ -80,11 +80,11 @@ class ControlSpace(dict):
   def _getWhiteList(cls, ) -> tuple[str, ...]:
     return maybe(cls.__white_list__, ())
 
-  def __init__(self, mcls: Meta, name: str, bases: Bases, **kw) -> None:
+  def __init__(self, mcls: Meta, name_: str, bases_: Bases, **kw) -> None:
     dict.__init__(self, )
     self.__metaclass__ = mcls
-    self.__base_classes__ = bases
-    self.__class_name__ = name
+    self.__base_classes__ = bases_
+    self.__class_name__ = name_
     self.__is_root__ = True if kw.get('_root', False) else False
 
   def __setitem__(self, key: str, value: Any) -> None:

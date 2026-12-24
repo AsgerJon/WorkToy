@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from . import BaseMeta
 from ..core import Object
+from ..utilities import textFmt
 
 
 class BaseObject(Object, metaclass=BaseMeta):
@@ -18,18 +19,25 @@ class BaseObject(Object, metaclass=BaseMeta):
   when an instance is placed in another class body. Arguments given to
   a class that has no initializer must still fail, as they do for a
   plain class, and a base listed after it, such as 'threading.Thread',
-  must be initialized as in a plain class.
+  must be initialized as in a plain class. Arguments must never be lost
+  without a word, as those of an exception or a 'dict' would be, which
+  is left empty when it is initialized without any.
 
   Implementation
   --------------
 
-  'BaseObject' is an 'Object' built by 'BaseMeta'. Its '__init__' refuses
-  arguments when the class defines neither '__init__' nor '__new__'
-  below 'BaseObject', with Python's own 'TypeError: Point() takes no
-  arguments', and otherwise passes them to 'Object.__init__', which
-  keeps them and calls the next '__init__' along the resolution order
-  without them. A base whose '__init__' requires arguments is therefore
-  listed before 'BaseObject'.
+  'BaseObject' is an 'Object' built by 'BaseMeta'. Its '__init__' passes
+  the arguments to 'Object.__init__', which keeps them and calls the next
+  '__init__' along the resolution order without them. A base whose
+  '__init__' requires arguments is therefore listed before 'BaseObject'.
+  Arguments given to a class that has no '__init__' ahead of 'BaseObject'
+  are refused with 'TypeError' in two cases. Where no class along the
+  resolution order writes '__new__', nothing has taken them, and the words
+  are Python's own, 'Point() takes no arguments'. Where a base listed
+  after 'BaseObject' has both a '__new__' that took them and an '__init__'
+  that would be called without them, as 'Exception', 'dict' and 'list'
+  have, the words name that base. A base with no '__init__' of its own, as
+  'int' or 'str', has taken them in '__new__' and keeps them.
 
   Like every class built by 'AbstractMetaclass', a subclass is reported
   by 'collections.abc' as an 'Iterable', 'Iterator', 'Sized',
@@ -48,4 +56,48 @@ class BaseObject(Object, metaclass=BaseMeta):
     if (args or kwargs) and not (ownInit or ownNew):
       infoSpec = """%s() takes no arguments"""
       raise TypeError(infoSpec % cls.__name__)
+    if (args or kwargs) and not ownInit:
+      self._refuseVanishing()
     Object.__init__(self, *args, **kwargs)
+
+  def _refuseVanishing(self) -> None:
+    """
+    The arguments of a class writing no '__init__' may have been taken by
+    the '__new__' of a base listed after 'BaseObject'. Such a base is
+    left empty when its '__init__' is called without any, and the author
+    of the class must then be told to list it first.
+
+    Implementation
+    --------------
+
+    A class ahead of 'BaseObject' writing '__new__' takes the arguments
+    itself, and nothing is refused. Otherwise the first class behind
+    'Object' is named that has both a '__new__' and an '__init__' other
+    than those of 'object', which is the base as the class statement
+    writes it, 'Exception' rather than the 'BaseException' it inherits
+    from. A class that has an '__init__' alone, as a mixin or
+    'threading.Thread', never took the arguments, and is passed over.
+
+    Raises
+    ------
+
+    TypeError
+      A base behind 'Object' would be initialized without the arguments.
+    """
+    cls = type(self)
+    order = cls.__mro__
+    for base in order[:order.index(BaseObject)]:
+      if '__new__' in base.__dict__:
+        return
+    for base in order[order.index(Object):]:
+      if base.__new__ is object.__new__:
+        #  This branch is reached by the following:
+        #  - 'Object' itself, and every base that takes no arguments as
+        #    its object is made
+        continue
+      if base.__init__ is not object.__init__:
+        infoSpec = """%s() takes no arguments: its base '%s' is listed
+        after 'BaseObject' and would be initialized without them. List
+        '%s' before 'BaseObject', and it receives them."""
+        names = (cls.__name__, base.__name__, base.__name__)
+        raise TypeError(textFmt(infoSpec % names))

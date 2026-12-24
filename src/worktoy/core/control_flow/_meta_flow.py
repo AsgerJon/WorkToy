@@ -60,8 +60,8 @@ class MetaFlow(MetaType, metaclass=MetaType):
     mcls.__root_cls__ = cls
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: Bases, **kwargs) -> dict:
-    space = ControlSpace(mcls, name, bases, **kwargs)
+  def __prepare__(mcls, name_: str, bases_: Bases, **kwargs) -> dict:
+    space = ControlSpace(mcls, name_, bases_, **kwargs)
     strFunc = mcls._strFactory()
     dict.__setitem__(space, '__str__', strFunc)
     dict.__setitem__(space, '__repr__', strFunc)
@@ -69,8 +69,8 @@ class MetaFlow(MetaType, metaclass=MetaType):
     dict.__setitem__(space, '__is_root__', _root)
     return space
 
-  def __new__(mcls, name: str, bases: Bases, space: Space, **kw) -> Self:
-    cls = super().__new__(mcls, name, bases, space, **kw)
+  def __new__(mcls, name_: str, bases_: Bases, space_: Space, **kw) -> Self:
+    cls = super().__new__(mcls, name_, bases_, space_, **kw)
     if cls.__is_root__:
       mcls._registerRoot(cls)
     return cls

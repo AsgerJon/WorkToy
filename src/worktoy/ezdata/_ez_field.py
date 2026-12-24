@@ -666,7 +666,8 @@ class EZField(BaseObject, Generic[T]):
       Python 3.11 on and a 'Protocol' that is not '@runtime_checkable' is.
 
     TypeError
-      'type_' is a sentinel, 'THIS' included.
+      'type_' is a sentinel, 'THIS' included, or what 'WAIT' of
+      'worktoy.mcls' gives for a class not made yet.
     """
     if not issubclass(type(type_), type):
       raise TypeException('fieldType', type_, type)

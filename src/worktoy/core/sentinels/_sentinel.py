@@ -102,10 +102,16 @@ class SentinelMeta(MetaType, metaclass=MetaType):
     SentinelMeta.__registered_sentinels__ = [*existing, sentinel]
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: Bases, **kwargs) -> dict:
+  def __prepare__(mcls, name_: str, bases_: Bases, **kwargs) -> dict:
     return dict()
 
-  def __new__(mcls, name: str, bases: Bases, space: dict, **kwargs) -> Self:
+  def __new__(
+      mcls,
+      name_: str,
+      bases_: Bases,
+      space_: dict,
+      **kwargs,
+  ) -> Self:
     """
     A sentinel name stands for one meaning in the whole process, so a
     second class statement at a name already taken is a mistake, wherever
@@ -120,13 +126,13 @@ class SentinelMeta(MetaType, metaclass=MetaType):
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the sentinel.
 
-    bases : Bases
+    bases_ : Bases
       A 'tuple[type, ...]' of the bases.
 
-    space : dict
+    space_ : dict
       The class body.
 
     **kwargs
@@ -145,12 +151,13 @@ class SentinelMeta(MetaType, metaclass=MetaType):
       A sentinel of the name is already registered.
     """
     try:
-      existing = mcls._getNamedSentinel(name)
+      existing = mcls._getNamedSentinel(name_)
     except KeyError:
       pass
     else:
-      raise DuplicateSentinel(name, existing, space.get('__module__', None))
-    cls = super().__new__(mcls, name, bases, space, **kwargs)
+      module = space_.get('__module__', None)
+      raise DuplicateSentinel(name_, existing, module)
+    cls = super().__new__(mcls, name_, bases_, space_, **kwargs)
     mcls._registerSentinel(cls)
     return cls
 

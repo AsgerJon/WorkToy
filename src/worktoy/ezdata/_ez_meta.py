@@ -272,7 +272,7 @@ class EZMeta(BaseMeta):
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
   @classmethod
-  def __prepare__(mcls, name: str, bases: Bases, **kw) -> EZSpace:
+  def __prepare__(mcls, name_: str, bases_: Bases, **kw) -> EZSpace:
     """
     The body of a dataclass must run in a namespace that gathers its
     fields.
@@ -282,7 +282,10 @@ class EZMeta(BaseMeta):
 
     A new 'EZSpace' is made for the class statement and given the class
     keywords. Python calls this method before the class body runs, and the
-    namespace lives until '__new__' compiles it.
+    namespace lives until '__new__' compiles it. The parameters end in an
+    underscore here, in '__init__' and in 'EZSpace.__init__', so that a
+    class keyword called 'name', 'bases' or 'space' reaches the bases as in
+    plain Python; see 'MetaType.__new__'.
 
     Parameters
     ----------
@@ -290,10 +293,10 @@ class EZMeta(BaseMeta):
     mcls : type
       The metaclass building the class.
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : Bases
+    bases_ : Bases
       A 'tuple[EZMeta, ...]' of the bases of the class statement.
 
     **kw
@@ -307,9 +310,15 @@ class EZMeta(BaseMeta):
     """
     if TYPE_CHECKING:  # pragma: no cover, no mutate
       assert isinstance(mcls, EZMeta)
-    return EZSpace(mcls, name, bases, **kw)
+    return EZSpace(mcls, name_, bases_, **kw)
 
-  def __init__(cls, name: str, bases: Bases, space: EZSpace, **kw) -> None:
+  def __init__(
+      cls,
+      name_: str,
+      bases_: Bases,
+      space_: EZSpace,
+      **kw,
+  ) -> None:
     """
     A field must be able to say which class it belongs to, and for an
     inherited field that is the subclass holding its clone. A
@@ -326,13 +335,13 @@ class EZMeta(BaseMeta):
     Parameters
     ----------
 
-    name : str
+    name_ : str
       The name of the class.
 
-    bases : Bases
+    bases_ : Bases
       A 'tuple[EZMeta, ...]' of the bases of the class statement.
 
-    space : EZSpace
+    space_ : EZSpace
       The namespace the class body ran in.
 
     **kw
@@ -340,7 +349,7 @@ class EZMeta(BaseMeta):
     """
     for field in cls.fields:
       setattr(field, '__field_owner__', cls)
-    super().__init__(name, bases, space, **kw)
+    super().__init__(name_, bases_, space_, **kw)
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  DOMAIN SPECIFIC  # # # # # # # # # # # # # # # # # # # # # # # # # # # #

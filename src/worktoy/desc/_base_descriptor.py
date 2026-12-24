@@ -10,7 +10,7 @@ from types import FunctionType as Func
 
 from ..utilities import maybe
 from ..core import Object
-from ..dispatch import flexCall
+from ..dispatch import flexCall, isFlex, abstract
 from ..waitaminute import TypeException
 from ..waitaminute.desc import NamelessCallback, SharedDescriptor
 
@@ -60,11 +60,14 @@ class BaseDescriptor(Object, Generic[T]):
   '@classmethod' and '@staticmethod' may be written above a decorator or
   below it, and a subclass may override a callback as any kind; anything
   with no function to look up by name, as a 'functools.partial', is
-  refused with 'TypeException'. Each decorator returns the method wrapped
-  by 'flexCall', so a method may declare fewer parameters than it is
-  passed. A 'setName' callback, called as the class is created, receives
-  the class and the descriptor, or the descriptor alone as a
-  staticmethod.
+  refused with 'TypeException'. A callback the class holds under another
+  name than that of its function, as a decorator that does not keep the
+  name leaves one, is refused with 'NamelessCallback'. Each decorator
+  returns the method wrapped by 'flexCall', so a method may declare fewer
+  parameters than it is passed; a method declared with '@abstract' is
+  returned as it came. A 'setName' callback, called as the class is
+  created, receives the class and the descriptor, or the descriptor alone
+  as a staticmethod.
   'BaseDescriptor' itself stores nothing: it reads back as itself and
   refuses writes and deletions, as 'Object' does; a subclass defines the
   storage in the three '__instance_*__' methods and leaves '__get__',
@@ -89,6 +92,9 @@ class BaseDescriptor(Object, Generic[T]):
   __pre_delete_keys__: Optional[tuple[str, ...]] = None
   __on_delete_keys__: Optional[tuple[str, ...]] = None
   __set_name_keys__: Optional[tuple[str, ...]] = None
+  #  The decorator, the recorded name and the function of each callback
+  #  registered since the descriptor was placed last
+  __taken_callbacks__: Optional[tuple[tuple, ...]] = None
   #  The 'flexCall' wrapper of each callback function found so far
   __callback_wrappers__: Optional[dict[Callable, Callable]] = None
 
@@ -134,8 +140,10 @@ class BaseDescriptor(Object, Generic[T]):
     two with '@classmethod' or '@staticmethod' written below the decorator,
     and the decorator needs the function under the layer, for its name and
     for 'flexCall', since a 'classmethod' object has no '__name__' before
-    Python 3.10. Anything else, as a 'functools.partial' or a builtin, has
-    no function to be found by name.
+    Python 3.10. A function declared with '@abstract' is a record that
+    carries the names of its function, and serves as one. Anything else, as
+    a 'functools.partial' or a builtin, has no function to be found by
+    name.
 
     Implementation
     --------------
@@ -154,7 +162,7 @@ class BaseDescriptor(Object, Generic[T]):
 
     tuple
       The kind, 'classmethod', 'staticmethod' or None for a plain
-      function, and the function.
+      function, and the function, or the record of '@abstract'.
 
     Raises
     ------
@@ -163,12 +171,12 @@ class BaseDescriptor(Object, Generic[T]):
       The callback is neither a plain function nor a classmethod or
       staticmethod over one.
     """
-    if isinstance(callback, Func):
+    if isinstance(callback, (Func, abstract)):
       return None, callback
     for kind in (classmethod, staticmethod):
       if isinstance(callback, kind):
         func = object.__getattribute__(callback, '__func__')
-        if isinstance(func, Func):
+        if isinstance(func, (Func, abstract)):
           return kind, func
     raise TypeException(
         'callback',
@@ -183,21 +191,27 @@ class BaseDescriptor(Object, Generic[T]):
     """
     A decorator returns the callback it received, its function wrapped by
     'flexCall' so that it may declare fewer parameters than it is passed,
-    and still of the kind it was declared as.
+    and still of the kind it was declared as. A record of '@abstract' runs
+    nothing, and the class body must find it as it is, so it is returned as
+    it came.
 
     Parameters
     ----------
 
     callback : Any
-      A plain function, or a classmethod or staticmethod over one.
+      A plain function or a record of '@abstract', or a classmethod or
+      staticmethod over one.
 
     Returns
     -------
 
     Any
-      The 'flexCall' wrapper, under a new layer of the same kind.
+      The 'flexCall' wrapper, under a new layer of the same kind, or the
+      callback itself when it is declared abstract.
     """
     kind, func = cls._peelCallback(callback)
+    if isinstance(func, abstract):
+      return callback
     if kind is None:
       return flexCall(func)
     return kind(flexCall(func))
@@ -261,21 +275,48 @@ class BaseDescriptor(Object, Generic[T]):
       return '_%s%s' % (className, name)
     return name
 
+  def _takeCallback(self, role: str, callback: Any) -> str:
+    """
+    A decorator records the name of a callback, and the function itself is
+    needed once more, as the descriptor is placed, to tell a name lost on
+    the way from one that something else will hold.
+
+    Parameters
+    ----------
+
+    role : str
+      The name of the decorator.
+
+    callback : Any
+      The decorated function.
+
+    Returns
+    -------
+
+    str
+      The name to record, as '_getCallbackName' gives it.
+    """
+    name = self._getCallbackName(role, callback)
+    entry = (role, name, self._functionUnder(callback))
+    taken = maybe(self.__taken_callbacks__, ())
+    object.__setattr__(self, '__taken_callbacks__', (*taken, entry))
+    return name
+
   def preGet(self, callback: F) -> F:
     existing = self._getPreGetKeys()
-    name = self._getCallbackName('preGet', callback)
+    name = self._takeCallback('preGet', callback)
     object.__setattr__(self, '__pre_get_keys__', (*existing, name))
     return self._wrapCallback(callback)
 
   def onGet(self, callback: F) -> F:
     existing = self._getOnGetKeys()
-    name = self._getCallbackName('onGet', callback)
+    name = self._takeCallback('onGet', callback)
     object.__setattr__(self, '__on_get_keys__', (*existing, name))
     return self._wrapCallback(callback)
 
   def preSet(self, callback: F) -> F:
     existing = self._getPreSetKeys()
-    name = self._getCallbackName('preSet', callback)
+    name = self._takeCallback('preSet', callback)
     object.__setattr__(self, '__pre_set_keys__', (*existing, name))
     return self._wrapCallback(callback)
 
@@ -305,7 +346,7 @@ class BaseDescriptor(Object, Generic[T]):
 
     F
       The function wrapped by 'flexCall', under a layer of the kind it
-      came in.
+      came in, or the callback itself when it is declared abstract.
 
     Raises
     ------
@@ -318,25 +359,25 @@ class BaseDescriptor(Object, Generic[T]):
       over one, as a 'functools.partial' is.
     """
     existing = self._getOnSetKeys()
-    name = self._getCallbackName('onSet', callback)
+    name = self._takeCallback('onSet', callback)
     object.__setattr__(self, '__on_set_keys__', (*existing, name))
     return self._wrapCallback(callback)
 
   def preDelete(self, callback: F) -> F:
     existing = self._getPreDeleteKeys()
-    name = self._getCallbackName('preDelete', callback)
+    name = self._takeCallback('preDelete', callback)
     object.__setattr__(self, '__pre_delete_keys__', (*existing, name))
     return self._wrapCallback(callback)
 
   def onDelete(self, callback: F) -> F:
     existing = self._getOnDeleteKeys()
-    name = self._getCallbackName('onDelete', callback)
+    name = self._takeCallback('onDelete', callback)
     object.__setattr__(self, '__on_delete_keys__', (*existing, name))
     return self._wrapCallback(callback)
 
   def setName(self, callback: F) -> F:
     existing = self._getSetNameKeys()
-    name = self._getCallbackName('setName', callback)
+    name = self._takeCallback('setName', callback)
     object.__setattr__(self, '__set_name_keys__', (*existing, name))
     return self._wrapCallback(callback)
 
@@ -549,19 +590,22 @@ class BaseDescriptor(Object, Generic[T]):
 
     The wrapper is kept in '__callback_wrappers__', keyed by the function
     itself, so a class that replaces its callback later gets the function
-    it now holds; 'flexCall' returns a function wrapped already as it is.
+    it now holds; 'flexCall' returns a function wrapped already as it is. A
+    record of '@abstract' is kept as it is, since it takes any arguments
+    and does nothing; one is called as the class declaring it is created,
+    for a 'setName' callback.
 
     Parameters
     ----------
 
     func : Func
-      The function.
+      The function, or a record of '@abstract'.
 
     Returns
     -------
 
     Func
-      The wrapper.
+      The wrapper, or the record.
     """
     wrappers = self.__callback_wrappers__
     if wrappers is None:
@@ -570,7 +614,7 @@ class BaseDescriptor(Object, Generic[T]):
     try:
       return wrappers[func]
     except KeyError:
-      wrapped = flexCall(func)
+      wrapped = func if isinstance(func, abstract) else flexCall(func)
       wrappers[func] = wrapped
       return wrapped
 
@@ -598,16 +642,76 @@ class BaseDescriptor(Object, Generic[T]):
     for key in self._getOnDeleteKeys():
       self._callCallback(instance, key, **kwargs)
 
-  def hookSetName(self, owner: type, name: str, **kwargs) -> None:
+  @staticmethod
+  def _functionUnder(value: Any) -> Any:
     """
-    A class may react as the descriptor is placed in it, before any
-    instance exists, so a 'setName' callback receives the class and the
-    descriptor, by the kind of method the class holds at its name.
+    The function a decorator was given and the object a class body holds
+    in the end differ by the layers written around it, and must be known
+    for the same function all the same.
 
     Implementation
     --------------
 
-    A classmethod, and a plain function, receive the class and then the
+    Every 'classmethod' or 'staticmethod' layer is taken off, and then the
+    wrapper of 'flexCall'.
+    """
+    while isinstance(value, (classmethod, staticmethod)):
+      value = object.__getattribute__(value, '__func__')
+    if isFlex(value):
+      return object.__getattribute__(value, '__wrapped__')
+    return value
+
+  def _refuseLostNames(self, owner: type) -> None:
+    """
+    A callback is found by the name of its function, and a decorator
+    between the two that does not keep that name leaves the callback in
+    the class under one name and on record under another. The first access
+    would fail, and a read as if the attribute were not there, so the
+    class statement must fail instead. A name nothing holds yet is no such
+    mistake: a subclass, or a mixin listed beside the class, may hold it
+    by the time of an access.
+
+    Implementation
+    --------------
+
+    Each callback registered since the descriptor was placed last is
+    looked at once. Where no class along the resolution order holds its
+    recorded name, and the dictionary of the new class holds the very
+    function at another, it is refused.
+
+    Parameters
+    ----------
+
+    owner : type
+      The class the descriptor is placed in.
+
+    Raises
+    ------
+
+    NamelessCallback
+      The class holds a callback under another name than the one recorded.
+    """
+    for role, name, func in maybe(self.__taken_callbacks__, ()):
+      if any(name in cls.__dict__ for cls in owner.__mro__):
+        continue
+      for held in owner.__dict__.values():
+        if self._functionUnder(held) is func:
+          raise NamelessCallback(self, role, name)
+    object.__setattr__(self, '__taken_callbacks__', None)
+
+  def hookSetName(self, owner: type, name: str, **kwargs) -> None:
+    """
+    A class may react as the descriptor is placed in it, before any
+    instance exists, so a 'setName' callback receives the class and the
+    descriptor, by the kind of method the class holds at its name. A
+    callback whose name was lost on the way must be refused here, before
+    any callback runs, rather than at the first access.
+
+    Implementation
+    --------------
+
+    '_refuseLostNames' looks at the recorded names first. A
+    classmethod, and a plain function, receive the class and then the
     descriptor; a staticmethod the descriptor alone; anything else is
     bound to the class by '_bindRaw' and receives the descriptor. Each
     function is called through its 'flexCall' wrapper.
@@ -620,7 +724,14 @@ class BaseDescriptor(Object, Generic[T]):
 
     name : str
       The name it is placed at.
+
+    Raises
+    ------
+
+    NamelessCallback
+      The class holds a callback under another name than the one recorded.
     """
+    self._refuseLostNames(owner)
     for key in self._getSetNameKeys():
       raw = self._findRawCallback(owner, key)
       if isinstance(raw, Func):
