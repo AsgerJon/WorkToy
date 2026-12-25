@@ -88,12 +88,11 @@ class TestBaseSampler(WorkTestTest):
     with self.assertRaises(DispatchException) as context:
       WordSampler(3)
     self.assertIs(context.exception.dispatch,
-                  WordSampler.__dict__['__init__'])
-    self.assertIsNot(context.exception.dispatch,
-                     BaseSampler.__dict__['__init__'])
+                  BaseSampler.__dict__['__init__'])
+    self.assertNotIn('__init__', WordSampler.__dict__)
     self.assertEqual(context.exception.posArgs, (3,))
     self.assertEqual(context.exception.keyArgs, {})
-    self.assertIn("no overload of 'WordSampler.__init__' accepts",
+    self.assertIn("no overload of 'BaseSampler.__init__' accepts",
                   str(context.exception))
     self.assertIn('<int 3>', str(context.exception))
 

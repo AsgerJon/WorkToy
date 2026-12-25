@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from . import EZField, EZStore
 from ..core import Object
+from ..dispatch import Dispatcher
 from ..mcls.space_hooks import AbstractSpaceHook, ReservedNames
 from ..utilities import typeCast, textFmt
 from ..waitaminute import TypeException
@@ -632,8 +633,9 @@ class EZHook(AbstractSpaceHook):
     A name already in 'compiledSpace' is left as it is, the body's own
     definition or the 'Dispatcher' its '@overload' declarations built.
     Failing that, the first hand-written one along the bases is installed
-    on the class itself. Failing that, the factory is called and the name
-    recorded.
+    on the class itself, and a 'Dispatcher' as a copy, since one placed in
+    a second class would take that class for its owner. Failing that, the
+    factory is called and the name recorded.
 
     Parameters
     ----------
@@ -660,6 +662,11 @@ class EZHook(AbstractSpaceHook):
       if name in compiledSpace:
         continue
       found, value = cls._findHandWritten(name, lookupOrder)
+      if isinstance(value, Dispatcher):
+        #  This branch is reached by the following:
+        #  - A base overloads the name
+        compiledSpace[name] = value.clone()
+        continue
       if found:
         compiledSpace[name] = value
         continue

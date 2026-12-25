@@ -1,6 +1,6 @@
 # Planned work: `READY`
 
-Brought up to date: 2026-11-13.
+Brought up to date: 2026-12-25.
 
 The items of planned work that stand at `READY`: nothing stands in the
 way, and work may start on the author's word.
@@ -47,3 +47,5 @@ does since 1.2.0.
 - History:
   - 2026-11-09 READY. One of two changes planned for the 1.2 line; the
     other, the read of a stored box, went out in 1.2.0.
+  - 2026-12-25 READY. Prototyped with a shorter search for the accessor:
+    the read of a computed attribute took 1154 ns where it took 2951.

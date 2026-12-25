@@ -4,7 +4,7 @@ This changelog covers stable releases. Development ('-dev') and release
 candidate ('-rc') builds are not logged on their own; their changes are
 rolled into the release they lead up to.
 
-## [1.3.0] - 2026 December 24
+## [1.3.0] - 2026 December 25
 
 This release adds abstract classes. A class based on the new
 `ABCObject` declares methods with `@abstract`, the classes based on it
@@ -67,7 +67,7 @@ function with no body:
 
 ### Abstract overloads
 
-An overloaded name holds a dispatcher in every class, written or not,
+An overloaded name finds a dispatcher in every class, written or not,
 so a check by name cannot tell which of its signatures a subclass
 wrote. Here the name is abstract one signature at a time. `@abstract`
 stands at any position among the `@overload` decorators, and the
@@ -178,6 +178,33 @@ stands in a class body for a class of that name made later:
 
 `WAIT` is promised in `design`, and section 8 of the part on
 `worktoy.mcls` in `design/manual.md` shows it at work.
+
+### A class inherits the dispatcher of its base
+
+A class whose body declares nothing at an overloaded name answers as its
+base does. It was given a dispatcher of its own all the same, one for
+every overloaded name of every base. It inherits the dispatcher of the
+base now, as Python inherits a method:
+
+    class Canvas(BaseObject):
+
+      @overload(int)
+      def draw(self, n: int) -> str:
+        return 'int'
+
+    class Quiet(Canvas):
+      ...
+
+    Quiet().draw(1)             # 'int', as before
+    Quiet.draw is Canvas.draw   # True, as in plain Python
+
+A class with three plain methods, based on one with two overloaded
+names, is made in about 0.2 milliseconds where it took about 0.5 in
+1.2.3, measured on Python 3.15. A class still gets a dispatcher of its
+own where its body declares something at the name, where two bases that
+are not built on each other overload it, at `__eq__` and `__hash__`, and
+where a namespace class gathers the overloads its own way, as by
+reimplementing `collectFallback`.
 
 ### New names
 
@@ -377,6 +404,15 @@ Each of these failed, or passed in silence, in 1.2.3:
   among the lengths.
 - **A metaclass based on `KeeMeta`** hands its class keywords on to the
   bases listed after it.
+- **`a + b` with overloaded operators** asked the `__radd__` of `b`
+  before the `__add__` of `a` where the class of `b` is based on that of
+  `a` and declares nothing itself. Python does so only where the subclass
+  writes the method anew, and so does worktoy now, for every operator
+  with a reflected form.
+- **An overloaded method of an `EZData` base.** Where a base overloads a
+  method `EZData` would write, as `asDict`, a class listing another
+  `EZData` base before it took the dispatcher over, and a call the base
+  refused then named that class. The class gets a copy now.
 
 ### Different from 1.2.3, and to know
 
@@ -394,7 +430,7 @@ Each of these failed, or passed in silence, in 1.2.3:
   `StochasticWord`. A callback under another name worked in one case,
   where a subclass held the name it was looked for by; that is refused
   as well. Nothing else that worked in 1.2.3 behaves differently, but
-  for the two points below.
+  for the three points below.
 - The metaclasses, the namespaces and the `__class_init__` of `BaseTest`
   and `StochasticWord` call their parameters `name_`, `bases_` and
   `space_`. A call handing these on by position works as before; one
@@ -405,6 +441,10 @@ Each of these failed, or passed in silence, in 1.2.3:
   writes `__hash__` finds the inherited hash on the class: with
   `unsafe_hash=True` it raises `TypeError`, with `frozen=True` it keeps
   the inherited hash, and with no option the class stays hashable.
+- Where a class inherits the dispatcher of its base, the text of a call
+  it refuses names the base, `Canvas.draw`, where it named the subclass.
+  So does `Quiet.draw.__qualname__`, and the dictionary of the subclass
+  no longer holds the name. `a + b` asks `a` first, as described above.
 - On Python 3.7 to 3.10, a class built by Python's `abc.ABCMeta` as
   well, as a sampler of `worktoy.work_test` is, takes no class keyword
   `name` or `bases`, since `abc` refuses them.

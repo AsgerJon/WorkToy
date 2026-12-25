@@ -239,9 +239,11 @@ class Dispatcher(Object):
   The namespace of a class whose metaclass is based on 'BaseMeta' builds
   the dispatcher of each overloaded name, and registers the declarations
   of the class body and those the class inherits before the class is
-  created. Registrations are kept in lists, each with its distance: 0 for
-  the class itself, 1 for the nearest class it inherits from, and so on.
-  The first read compiles them into a dispatch function, which tries, in
+  created. A class declaring nothing at the name inherits the dispatcher
+  of its base, as it inherits a method, where that one answers for it.
+  Registrations are kept in lists, each with its distance: 0 for the
+  class itself, 1 for the nearest class it inherits from, and so on. The
+  first read compiles them into a dispatch function, which tries, in
   order:
 
   1. Exact classes: one lookup of the classes of the call, as a plain

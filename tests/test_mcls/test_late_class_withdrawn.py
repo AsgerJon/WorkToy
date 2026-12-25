@@ -61,8 +61,9 @@ class TestLateClassWithdrawn(MclsTest):
             cls().take(dead())
           self.assertIs(type(context.exception.posArgs[0]), dead)
           self.assertEqual(context.exception.keyArgs, {})
-          self.assertIs(context.exception.dispatch, cls.__dict__['take'])
-          self.assertIn('%s.take' % cls.__name__, str(context.exception))
+          self.assertIs(context.exception.dispatch,
+                        Waiter.__dict__['take'])
+          self.assertIn("'Waiter.take'", str(context.exception))
 
         made = make(name)
         self.assertIs(BaseMeta.WAIT[name], made)
@@ -99,7 +100,7 @@ class TestLateClassWithdrawn(MclsTest):
       with self.subTest(cls=cls.__name__):
         self.assertEqual(cls.getWaitingAt('take'), ('WithdrawnE',))
         self.assertEqual(cls.getWaitingAt('give'), ('shapes.WithdrawnE',))
-        keep = cls.__dict__['keep']
+        keep = Holder.__dict__['keep']
         self.assertIn(SpellMeta.WAIT['WithdrawnE'],
                       [*keep._getSigFuncList()[0][0]])
 
@@ -109,10 +110,10 @@ class TestLateClassWithdrawn(MclsTest):
         self.assertEqual(cls().take(ape), 'take')
         with self.assertRaises(DispatchException) as context:
           cls().give('a', ape)
-        self.assertIs(context.exception.dispatch, cls.__dict__['give'])
+        self.assertIs(context.exception.dispatch, Holder.__dict__['give'])
         self.assertEqual(context.exception.posArgs, ('a', ape))
         self.assertEqual(context.exception.keyArgs, {})
-        self.assertIn('%s.give' % cls.__name__, str(context.exception))
+        self.assertIn("'Holder.give'", str(context.exception))
 
   def test_called_before_the_refusal(self) -> None:
     seen = []
@@ -144,10 +145,10 @@ class TestLateClassWithdrawn(MclsTest):
         item = seen[2]()
         with self.assertRaises(DispatchException) as context:
           cls().take(item)
-        self.assertIs(context.exception.dispatch, cls.__dict__['take'])
+        self.assertIs(context.exception.dispatch, Waiter.__dict__['take'])
         self.assertEqual(context.exception.posArgs, (item,))
         self.assertEqual(context.exception.keyArgs, {})
-        self.assertIn('%s.take' % cls.__name__, str(context.exception))
+        self.assertIn("'Waiter.take'", str(context.exception))
 
   def test_other_classes_keep_their_places(self) -> None:
     class YesMeta(BaseMeta):

@@ -841,10 +841,10 @@ class TestOverloadMixedKinds(DispatchTest):
       """Declares nothing at the name."""
 
     sub = Sub()
-    onInstance = Sub.__dict__['bar']
+    onInstance = Foo.__dict__['bar']
     onClass = onInstance.getClassDispatcher()
-    self.assertIsNot(onInstance, Foo.__dict__['bar'])
-    self.assertIs(onClass.getFieldOwner(), Sub)
+    self.assertNotIn('bar', Sub.__dict__)
+    self.assertIs(onClass.getFieldOwner(), Foo)
     self.assertEqual(sub.bar(1), ('bound', sub, 1))
     self.assertEqual(Sub.bar(1), ('static', 1))
     self._assertRefused(onInstance, lambda: sub.bar('s'), 's')

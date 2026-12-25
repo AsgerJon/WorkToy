@@ -72,6 +72,15 @@ under overloads, 'Let a signature name a class made later', added on
     tests and the manual against the wheel on every Python from 3.7 to
     3.15. `1.3.0-dev4` had gone out on 2026-12-04 and `1.3.0-dev5` on
     2026-12-07.
+  - 2026-12-25 DEV. The cutienator session ran its suite against
+    `1.3.0-dev6` and found nothing broken, and reported that making its
+    classes had become slower. Each signature is now compared through
+    `_LateRegistry.settled` once and not once for each pair, which takes
+    back about three quarters of that, on the author's word. In the
+    tree, not yet published.
+  - 2026-12-25 DEV. The item 'Let a class inherit the dispatcher of its
+    base' joined it, at UNDERWAY under The speed of the core, on the
+    author's word. In the tree, not yet published.
 
 ## Overloads
 
@@ -144,7 +153,7 @@ method or one that cannot receive what is declared, raises
 `WrongImplementation` as its class is created. An overloaded name is
 abstract one signature at a time, and is written by a plain function at
 the name or by every one of its signatures, which Python's `abc`
-cannot ask for, since such a name holds a dispatcher in every class.
+cannot ask for, since such a name finds a dispatcher in every class.
 
 - Status: DEV
 - Level: minor

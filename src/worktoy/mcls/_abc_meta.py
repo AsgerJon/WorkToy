@@ -40,7 +40,7 @@ class ABCMeta(BaseMeta):
 
   Python's own 'abc.ABCMeta', which this metaclass is named after and is
   no relative of, knows a method only by its name, so it cannot hold a
-  class to one signature of an overloaded name: such a name holds a
+  class to one signature of an overloaded name: such a name finds a
   dispatcher in every class, written or not. It also checks nothing an
   implementation takes, and leaves a class based on 'int', 'dict' or a
   class of another library unchecked.

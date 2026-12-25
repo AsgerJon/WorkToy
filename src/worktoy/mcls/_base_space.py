@@ -28,6 +28,21 @@ if TYPE_CHECKING:  # pragma: no cover, no mutate
   CollectedList: TypeAlias = list[Collected]
   Claim: TypeAlias = tuple[overload, str]
 
+#  Python and 'LoadSpaceHook' read these two off the dictionary of the
+#  class itself, to tell whether the class wrote them.
+_READ_OFF_THE_CLASS: tuple = ('__eq__', '__hash__')
+
+#  The methods gathering what a dispatcher is built from.
+_GATHERERS: tuple = (
+  'collectOverloads',
+  'collectFlexes',
+  'collectVariadics',
+  'collectFallback',
+  'collectFallbacks',
+  'collectFinalizer',
+  'collectFunctionKinds',
+)
+
 
 class BaseSpace(AbstractNamespace):
   """
@@ -83,6 +98,8 @@ class BaseSpace(AbstractNamespace):
   as and 'addFunctionKind' the kind of each function, and
   '_getInheritedSpaces' passes over a base sharing no kind with the
   nearer classes as it passes over a plain definition.
+  '_inheritsDispatcher' tells where a class needs no dispatcher built,
+  since it inherits that of a base.
   'collectFunctionKinds' gathers the kind of every function at a name,
   from which 'LoadSpaceHook' builds the dispatchers, and
   'collectMethodKind' gives the first kind of the nearest class declaring
@@ -327,8 +344,8 @@ class BaseSpace(AbstractNamespace):
     """
     The search for inherited declarations must not pass a class holding a
     plain definition of the name, which hides what lies behind it, but
-    must pass a dispatcher a 'BaseSpace' built from declarations, since
-    every class has one for each inherited name.
+    must pass a dispatcher a 'BaseSpace' built from declarations, which
+    are gathered from the namespaces.
 
     Implementation
     --------------
@@ -556,6 +573,110 @@ class BaseSpace(AbstractNamespace):
             out.append(name)
     return out
 
+  def _hasSay(self, cls: type, name: str) -> bool:
+    """
+    What a class answers at an overloaded name rests on every class along
+    its resolution order that holds something there, and on every one whose
+    body declared overloads there, even where the dispatcher built from
+    them was taken off the class since.
+
+    Parameters
+    ----------
+
+    cls : type
+      A class along the resolution order.
+
+    name : str
+      The name.
+
+    Returns
+    -------
+
+    bool
+      Whether the class holds the name itself or declared overloads at it.
+    """
+    if name in cls.__dict__:
+      return True
+    space = self._getOwnSpace(cls)
+    if space is None:
+      #  This branch is reached by the following:
+      #  - The class was built by no worktoy metaclass, or by one whose
+      #    namespace is no 'BaseSpace', and holds nothing at the name
+      return False
+    return space.hasOverloads(name)
+
+  def _gathersPlainly(self, ) -> bool:
+    """
+    A namespace class of a project may gather the declarations its own way
+    by reimplementing a method such as 'collectFallback', and may hand out
+    something else for each class. It must then be asked for every class.
+
+    Returns
+    -------
+
+    bool
+      Whether every method gathering the declarations is that of
+      'BaseSpace'.
+    """
+    cls = type(self)
+    for method in _GATHERERS:
+      if getattr(cls, method) is not getattr(BaseSpace, method):
+        return False
+    return True
+
+  def _inheritsDispatcher(self, name: str) -> bool:
+    """
+    A class whose body declares nothing at an overloaded name mostly
+    answers every call as the base it inherits the name from, and a
+    library of many classes must not pay for a dispatcher in each of them.
+    Such a class inherits the dispatcher of that base, as Python inherits
+    a method. Where another class it is based on has a say at the name as
+    well, that dispatcher does not know the declarations of the other, and
+    the class needs one built from both.
+
+    Implementation
+    --------------
+
+    The classes along the lookup order that have a say at the name are
+    found by '_hasSay'. The first of them is where Python finds the name.
+    It answers for the class when it holds a dispatcher and every other
+    one stands in its own resolution order, since its dispatcher was built
+    from those. '__eq__' and '__hash__' always take a dispatcher in the
+    class itself, as '_carryHash' of 'LoadSpaceHook' needs, and so does
+    every name of a namespace that gathers its own way; see
+    '_gathersPlainly'.
+
+    Parameters
+    ----------
+
+    name : str
+      A name 'getOverloadNames' gives, which the body does not define
+      plainly.
+
+    Returns
+    -------
+
+    bool
+      Whether the class inherits the dispatcher of a base at the name.
+    """
+    if name in _READ_OFF_THE_CLASS or self.hasOverloads(name):
+      return False
+    if not self._gathersPlainly():
+      return False
+    order = self._getLookupOrder()
+    holders = [cls for cls in order if self._hasSay(cls, name)]
+    first = holders[0]
+    if name not in first.__dict__ or self._definesPlainly(first, name):
+      #  This branch is reached by the following:
+      #  - The nearest class declared overloads at the name, and the
+      #    dispatcher was taken off it since
+      #  - The nearest class defines the name plainly
+      return False
+    for cls in holders:
+      if cls not in first.__mro__:
+        return False
+    return True
+
   @staticmethod
   def _joinKinds(first: tuple, second: tuple) -> tuple:
     out = [*first]
@@ -623,20 +744,34 @@ class BaseSpace(AbstractNamespace):
   def _mergeSigFuncs(
       self,
       collected: CollectedList,
+      settled: list[TypeSig],
       more: SigFuncList,
       distance: int,
       kinds: list,
   ) -> None:
+    """
+    The signatures gathered at a name are compared each with each, so what
+    a signature is compared as must be worked out once for each and not
+    once for each pair.
+
+    Implementation
+    --------------
+
+    'settled' runs beside 'collected' and holds, for each registration
+    gathered, its signature as '_LateRegistry.settled' gives it. A
+    registration kept joins both.
+    """
     for sig, func in more:
       own = self._kindIn(kinds, func)
-      settled = _LateRegistry.settled(sig, self)
-      for existing, held, __ in collected:
-        if _LateRegistry.settled(existing, self) != settled:
+      this = _LateRegistry.settled(sig, self)
+      for (_, held, __), that in zip(collected, settled):
+        if that != this:
           continue
         if self._mayMeet(self._kindIn(kinds, held), own):
           break
       else:
         collected.append((sig, func, distance,))
+        settled.append(this)
 
   def collectOverloads(self, name: str) -> CollectedList:
     """
@@ -665,12 +800,12 @@ class BaseSpace(AbstractNamespace):
       A 'list[tuple[TypeSig, Callable, int]]' of signature, function and
       distance.
     """
-    out = []
+    out, settled = [], []
     spaces = (self, *self._getInheritedSpaces(name))
     kinds = self._gatherFunctionKinds(spaces, name)
     for distance, space in enumerate(spaces):
       sigFuncs = space.getOverloads().get(name, [])
-      self._mergeSigFuncs(out, sigFuncs, distance, kinds)
+      self._mergeSigFuncs(out, settled, sigFuncs, distance, kinds)
     return out
 
   def collectVariadics(self, name: str) -> CollectedList:
@@ -689,12 +824,12 @@ class BaseSpace(AbstractNamespace):
     CollectedList
       A 'list[tuple[TypeSig, Callable, int]]'.
     """
-    out = []
+    out, settled = [], []
     spaces = (self, *self._getInheritedSpaces(name))
     kinds = self._gatherFunctionKinds(spaces, name)
     for distance, space in enumerate(spaces):
       sigFuncs = space.getVariadics().get(name, [])
-      self._mergeSigFuncs(out, sigFuncs, distance, kinds)
+      self._mergeSigFuncs(out, settled, sigFuncs, distance, kinds)
     return out
 
   def collectFlexes(self, name: str) -> CollectedList:
@@ -715,20 +850,21 @@ class BaseSpace(AbstractNamespace):
     CollectedList
       A 'list[tuple[TypeSig, Callable, int]]'.
     """
-    out = []
+    out, bags = [], []
     spaces = (self, *self._getInheritedSpaces(name))
     kinds = self._gatherFunctionKinds(spaces, name)
     for distance, space in enumerate(spaces):
       for sig, func in space.getFlexes().get(name, []):
         bag = _LateRegistry.settled(sig, self).getBag()
         own = self._kindIn(kinds, func)
-        for existing, held, __ in out:
-          if _LateRegistry.settled(existing, self).getBag() != bag:
+        for (_, held, __), other in zip(out, bags):
+          if other != bag:
             continue
           if self._mayMeet(self._kindIn(kinds, held), own):
             break
         else:
           out.append((sig, func, distance,))
+          bags.append(bag)
     return out
 
   def collectMethodKind(self, name: str) -> Any:
@@ -768,6 +904,7 @@ class BaseSpace(AbstractNamespace):
         recorded = space.getFunctionKinds()[name]
       except KeyError:
         #  This branch is reached by the following:
+        #  - The class body declared nothing at the name
         #  - The class body recorded no kind at the name, as one whose
         #    declarations were registered by hand
         continue

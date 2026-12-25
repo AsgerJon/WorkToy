@@ -43,15 +43,17 @@ class LoadSpaceHook(AbstractSpaceHook):
   body, as '__radd__ = __add__', raises 'ReboundOverload'.
   'postCompilePhase' builds a 'Dispatcher' for every overloaded name of the
   body or of a base, unless the body defines the name plainly, and writes
-  it into the dictionary. Every class thus has dispatchers of its own.
-  Beside an inherited '__eq__' it writes the '__hash__' the class
-  inherits, which Python would take away from a class holding '__eq__'
-  alone. A name holding bound methods beside classmethods or
-  staticmethods takes two: one of the bound methods and the classmethods,
-  reached through an instance, which keeps one of the classmethods and
-  the staticmethods, reached through the class. A bound method is thus
-  not considered through the class, nor a staticmethod through an
-  instance. Where no overload of the name is a bound method,
+  it into the dictionary. A class whose body declares nothing at the name
+  gets none where the dispatcher of one base answers for it: it inherits
+  that dispatcher, as Python inherits a method; see
+  'BaseSpace._inheritsDispatcher'. Beside an inherited '__eq__' it writes
+  the '__hash__' the class inherits, which Python would take away from a
+  class holding '__eq__' alone. A name holding bound methods beside
+  classmethods or staticmethods takes two: one of the bound methods and
+  the classmethods, reached through an instance, which keeps one of the
+  classmethods and the staticmethods, reached through the class. A bound
+  method is thus not considered through the class, nor a staticmethod
+  through an instance. Where no overload of the name is a bound method,
   only its fallback or its finalizer, the dispatcher reached through an
   instance holds the staticmethods as well, so a fallback takes no call
   away from an overload. Any other name takes one dispatcher holding
@@ -284,8 +286,9 @@ class LoadSpaceHook(AbstractSpaceHook):
     --------------
 
     A name the body defines plainly gets none, since that definition
-    overrides the inherited overloads, and so does a name whose every
-    registration a plain definition in a base hides. '_carryHash' then
+    overrides the inherited overloads, and neither does a name whose every
+    registration a plain definition in a base hides, nor one at which the
+    class inherits the dispatcher of a base. '_carryHash' then
     sees to the hash of a class inheriting '__eq__'.
 
     Parameters
@@ -310,6 +313,8 @@ class LoadSpaceHook(AbstractSpaceHook):
     self._requireHosts()
     for name in self.space.getOverloadNames():
       if dict.__contains__(self.space, name):
+        continue
+      if self.space._inheritsDispatcher(name):
         continue
       dispatcher = self._buildDispatcher(name)
       if dispatcher is not None:

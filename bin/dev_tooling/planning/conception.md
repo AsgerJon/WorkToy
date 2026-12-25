@@ -1,6 +1,6 @@
 # Planned work: `CONCEPTION`
 
-Brought up to date: 2026-11-22.
+Brought up to date: 2026-12-25.
 
 The items of planned work that stand at `CONCEPTION`: an idea. It is
 named, perhaps measured, and nobody has written what it would take.
@@ -26,6 +26,9 @@ of the metaclass for a missing attribute.
 - Next: someone writes what it would take
 - History:
   - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
+  - 2026-12-25 CONCEPTION. Looked at again: the metaclass needs its
+    `__getattr__` for `__class_getattr__`, and no cheap way around it was
+    found.
 
 ---
 
@@ -41,6 +44,9 @@ method pays it at every call that is given a worktoy class.
 - Next: someone writes what it would take
 - History:
   - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
+  - 2026-12-25 CONCEPTION. The prototype of the item below hashes no
+    class in a call, which leaves the classes a project uses as keys
+    itself.
 
 ---
 
@@ -52,9 +58,13 @@ method pays it at every call that is given a worktoy class.
 - Level: micro
 - Scale: unsized
 - Release: none
-- Next: someone writes what it would take
+- Next: the author's word on the prototype
 - History:
   - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
+  - 2026-12-25 CONCEPTION. A prototype remembers the function a set of
+    argument classes led to: 881 ns became 419, and 3340 became 426 for
+    a subclass given to an inherited overload. It is kept with its
+    measurements in `tmp/speed_2026_12_25`.
 
 ---
 
@@ -71,6 +81,63 @@ why it tripled has not been looked into.
 - History:
   - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
   - 2026-11-12 CONCEPTION. Measured again, three times slower.
+  - 2026-12-25 CONCEPTION. An object without arguments takes 1165 ns,
+    and 914 in the prototype of that day, which looks at the arguments
+    first.
+
+---
+
+### Optimize writes and first reads of a box
+
+A write through an `AttriBox` with no callback takes 1759 ns, against
+227 in a prototype that stores the value at once, as a read has returned
+it since 1.2.0. An object made and its first box read take 9800 ns,
+against 2106 where a default such as `0.` is built once for the box.
+
+- Status: CONCEPTION
+- Level: micro
+- Scale: medium
+- Release: none
+- Next: the author's word on the prototype
+- History:
+  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
+    day; kept in `tmp/speed_2026_12_25`.
+
+---
+
+### Optimize the running of a class body
+
+Every line of a class body collects the hooks of its namespace class
+anew, and the bases that have a say at an overloaded name are worked out
+eight times for each name. Kept instead, making the classes of a
+stand-in library took 0.50 s where it took 0.82 s.
+
+- Status: CONCEPTION
+- Level: micro
+- Scale: small
+- Release: none
+- Next: the author's word on the prototype
+- History:
+  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
+    day; kept in `tmp/speed_2026_12_25`.
+
+---
+
+### Load the packages a program does not use at first use
+
+`import worktoy` loads `work_test`, and with it `unittest`, and
+`lorem_ipsum` in every program. With both loaded at first use, and
+`inspect` and `dis` where they are called, it takes 59 ms where it takes
+106 on Python 3.15.
+
+- Status: CONCEPTION
+- Level: micro
+- Scale: small
+- Release: none
+- Next: the author's word on the prototype
+- History:
+  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
+    day; kept in `tmp/speed_2026_12_25`.
 
 ## Warnings, deprecations and the next major version
 

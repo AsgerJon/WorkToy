@@ -78,7 +78,8 @@ class TestBaseMeta(MclsTest):
       Shape()
     self.assertEqual(Square().scale(2), 'int')
     self.assertEqual(Square().area(), 1.0)
-    self.assertIsInstance(Square.__dict__['scale'], Dispatcher)
+    self.assertIsInstance(Shape.__dict__['scale'], Dispatcher)
+    self.assertNotIn('scale', Square.__dict__)
     self.assertIsInstance(Square(), Shape)
     self.assertIs(type(Square), ABCBaseMeta)
 

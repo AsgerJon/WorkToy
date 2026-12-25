@@ -311,9 +311,10 @@ class TestBaseSpaceInheritance(MclsTest):
     self.assertEqual(C.f('s'), 'class')
     with self.assertRaises(DispatchException) as context:
       C.f(1)
-    self.assertIs(context.exception.dispatch, C.__dict__['f'])
+    self.assertIs(context.exception.dispatch, B.__dict__['f'])
     self.assertEqual(context.exception.posArgs, (1,))
-    self.assertIn("'C.f'", str(context.exception))
+    self.assertEqual(context.exception.keyArgs, {})
+    self.assertIn("'B.f'", str(context.exception))
 
   def test_random_distances(self) -> None:
     self.randomInteger.size = 4

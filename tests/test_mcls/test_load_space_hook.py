@@ -254,8 +254,8 @@ class TestLoadSpaceHook(MclsTest):
 
     self.assertNotIsInstance(B.__dict__['f'], Dispatcher)
     self.assertNotIn('f', C.__dict__)
-    self.assertIsInstance(B.__dict__['g'], Dispatcher)
-    self.assertIsNot(B.__dict__['g'], A.__dict__['g'])
+    self.assertIsInstance(A.__dict__['g'], Dispatcher)
+    self.assertNotIn('g', B.__dict__)
     self.assertEqual(B().g(1), 'g')
     self.assertEqual(A().f(1), 'int')
     self.assertEqual(B().f(1), 'plain')
@@ -270,11 +270,13 @@ class TestLoadSpaceHook(MclsTest):
         return 'int'
 
     class B(A):
-      pass
+      @overload(list)
+      def f(self, items: list) -> str:
+        return 'list'
 
-    self.assertIn('f', B.__dict__)
     self.assertIsNot(B.__dict__['f'], A.__dict__['f'])
     self.assertEqual(B().f(1), 'int')
+    self.assertEqual(B().f([]), 'list')
     with self.assertRaises(DispatchException) as context:
       B().f('s')
     self.assertIs(context.exception.dispatch, B.__dict__['f'])
