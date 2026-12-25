@@ -1,6 +1,6 @@
 # Planned work on worktoy
 
-Brought up to date: 2026-12-24.
+Brought up to date: 2026-12-25.
 
 Every piece of planned work is an item, from the first idea until it is
 released or rejected, and so is every release. The items are written by
@@ -18,8 +18,8 @@ file of the new one.
 | `REJECTED` | [rejected.md](rejected.md) | 1 |
 | `PENDING` | [pending.md](pending.md) | 6 |
 | `READY` | [ready.md](ready.md) | 2 |
-| `UNDERWAY` | [underway.md](underway.md) | 2 |
-| `DEV` | [dev.md](dev.md) | 3 |
+| `UNDERWAY` | [underway.md](underway.md) | 0 |
+| `DEV` | [dev.md](dev.md) | 4 |
 | `RC` | [rc.md](rc.md) | 0 |
 | `LTS` | [lts.md](lts.md) | 5 |
 
@@ -55,9 +55,9 @@ Items: 1 at `LTS`.
 ### The release of 1.3.0
 
 The next minor release, which the author proposed on 2026-11-22 for
-abstract classes. `1.3.0-dev0` was published on 2026-11-22 and
-`1.3.0-dev2` on 2026-11-28, and the level of the cycle is locked at
-minor.
+abstract classes. `1.3.0-dev0` was published on 2026-11-22 and the
+newest build, `1.3.0-dev6`, on 2026-12-24. The level of the cycle is
+locked at minor.
 
 Items: 1 at `DEV`.
 
@@ -99,7 +99,7 @@ What `@overload` declares in a class body, and how the dispatchers of
 a name are built from it, in `worktoy.dispatch` and `worktoy.mcls`, and
 since 2026-12-07 how a signature names a class made later.
 
-Items: 1 at `UNDECIDED`, 1 at `UNDERWAY`, 2 at `LTS`.
+Items: 1 at `UNDECIDED`, 1 at `DEV`, 2 at `LTS`.
 
 ### Namespace hooks
 
@@ -138,7 +138,7 @@ Items: 1 at `CONCEPTION`, 5 at `UNDECIDED`, 2 at `LTS`.
 
 ### Testing and mutation testing
 
-Items: 3 at `UNDECIDED`, 1 at `UNDERWAY`.
+Items: 3 at `UNDECIDED`.
 
 ### Thread and task safety
 

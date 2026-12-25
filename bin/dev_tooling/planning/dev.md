@@ -1,6 +1,6 @@
 # Planned work: `DEV`
 
-Brought up to date: 2026-12-24.
+Brought up to date: 2026-12-25.
 
 The items of planned work that stand at `DEV`: published in a dev build.
 
@@ -18,7 +18,7 @@ the heading of its area.
 The next minor release, which the author proposed on 2026-11-22 for
 abstract classes. It carries the item under abstract classes below,
 the item under keenum below it, added on 2026-11-28, and the item
-'Let a signature name a class made later' in `underway.md`, added on
+under overloads, 'Let a signature name a class made later', added on
 2026-12-07.
 
 - Status: DEV
@@ -62,6 +62,70 @@ the item under keenum below it, added on 2026-11-28, and the item
     the author's word, tests first. The promises and refusals, the
     manual and the changelog follow them, and the changed code was swept
     by Cosmic Ray. In the tree, not yet published.
+  - 2026-12-24 DEV. `core`, `dispatch`, `desc` and `mcls` were swept whole
+    by Cosmic Ray, with every leaf file whose code changed since 1.2.3:
+    5393 mutants, 38 gaps in the tests closed, and one flaw fixed, in
+    the item under overloads.
+  - 2026-12-24 DEV. `1.3.0-dev6` was published by `minor-dev` and
+    checked from PyPI: both files against their hashes, the wheel and
+    the source archive against the source, and the suite, the design
+    tests and the manual against the wheel on every Python from 3.7 to
+    3.15. `1.3.0-dev4` had gone out on 2026-12-04 and `1.3.0-dev5` on
+    2026-12-07.
+
+## Overloads
+
+---
+
+### Let a signature name a class made later
+
+Classes may name each other: a method of one takes an object of the
+other, and the other is built on the first, so one of the two is made
+too soon for the signature of the other. `BaseMeta.WAIT['Name']` stands
+in a class body for the class of that name made later by the metaclass
+or one based on it, as a placeholder class until it is made; the class
+then takes its place in every signature naming it, and an abstract
+overload at such a signature is required from the end of its body. A
+dotted name, as `WAIT['graph.Node']`, names the class of one package
+where two packages each have one of the name. A second class matching a
+waited name is refused with `DuplicateLateClass` before its body runs,
+by `LateClassGuard`. A name matches a class by the whole name the
+class goes by, and `SomeClass.getWaitingAt(name)` tells what the
+signatures of one overloaded name still wait for. It costs a process-wide
+record of the classes `BaseMeta` makes, by name, held weakly, and two
+hooks more on `BaseSpace`.
+
+- Status: DEV
+- Level: minor
+- Scale: medium
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-07 UNDERWAY. Asked for by the cutienator session, for the
+    author: its abstract overloads naming a class made later were held
+    to nothing. The author ruled that `WAIT` moves into worktoy and laid
+    out its rules; built the same day on the branch `late-classes`,
+    tests first, and swept by Cosmic Ray. Dotted names came the same
+    day, on the author's word, swept again. Then `getLateName` taking
+    the module and the qualified name; then, on cutienator's proposals
+    and the author's word, the whole late name as the matching rule and
+    `getWaitingAt`, tests first, swept again.
+  - 2026-12-24 UNDERWAY. Four flaws fixed: a class made while the body
+    waiting for it runs, a class statement that fails after its class
+    was made, two spellings of one class in one body, and a box of a
+    class not made. Promised in `design` on the author's word, with its
+    refusals and section 8 of the `worktoy.mcls` part of the manual.
+  - 2026-12-24 UNDERWAY. One flaw more, found by the mutation sweep of
+    the day: while a class was compiled, a signature its body wrote and
+    the one its base declared counted as two where they spelled the late
+    class differently, as `THIS` and `WAIT` do in the late class itself.
+    An abstract overload was then reported as not written, and a call
+    reaching the signature through a cast went to the base. Fixed on the
+    author's word, tests first. A base and a subclass spelling a class
+    not made yet in two ways, `WAIT['Node']` and `WAIT['graph.Node']`,
+    still count as two.
+  - 2026-12-24 DEV. Published in `1.3.0-dev6` with the work of that day.
+    The state of 2026-12-07 had gone out the same day in `1.3.0-dev5`.
 
 ## Abstract classes
 
