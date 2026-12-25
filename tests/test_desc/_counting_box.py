@@ -16,8 +16,9 @@ if TYPE_CHECKING:  # pragma: no cover, no mutate
 class CountingBox(AttriBox):
   """
   A read of a stored value with no read hook to run is handed out by
-  the box without a frame and without the hook phases, and nothing a
-  caller sees tells that read from the full one. 'CountingBox' makes
+  the box without a frame and without the hook phases, a write of a value
+  of the field type with no write hook is stored without them, and nothing
+  a caller sees tells either from the full one. 'CountingBox' makes
   the difference countable: every access that goes the full way pushes
   one frame through 'createContext', and the box counts them in
   'frames', on the box itself.

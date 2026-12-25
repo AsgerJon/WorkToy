@@ -54,10 +54,10 @@ class TestAttriBoxPlainRead(DescTest):
 
     owner = Owner()
     owner.n = 5
-    self.assertEqual(Owner.n.frames, 1)
+    self.assertEqual(Owner.n.frames, 0)
     self.assertEqual(owner.n, 5)
     self.assertEqual(owner.n, 5)
-    self.assertEqual(Owner.n.frames, 1)
+    self.assertEqual(Owner.n.frames, 0)
 
   def test_read_callbacks_go_the_full_way(self) -> None:
     before = []

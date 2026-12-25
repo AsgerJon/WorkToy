@@ -68,6 +68,23 @@ class TestAttriBoxDeclare(DescTest):
     self.assertIn("'fieldType'", str(context.exception))
     self.assertIsInstance(context.exception.__cause__, TypeError)
 
+  def test_object_claiming_to_be_this(self) -> None:
+    class Agreeable:
+      """Claims to equal 'THIS', and is no class."""
+
+      def __eq__(self, other: object) -> bool:
+        return True if other is THIS else False
+
+      __hash__ = object.__hash__
+
+      def __call__(self) -> None:
+        """Called, since 'typing' takes nothing else before 3.11."""
+
+    agreeable = Agreeable()
+    self.assertTrue(agreeable == THIS)
+    self.assertIsNone(agreeable())
+    self.assertIsInstance(AttriBox[agreeable], _RootAlias)
+
   def test_field_type_missing(self) -> None:
     blank = object.__new__(AttriBox)
     with self.assertRaises(MissingVariable) as context:

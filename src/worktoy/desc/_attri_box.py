@@ -475,6 +475,57 @@ class AttriBox(BaseDescriptor[T]):
   def __get__(self, instance: Any, owner: type) -> T: ...
   # @formatter:on
 
+  def __set__(self, instance: Any, value: Any, **kwargs) -> None:
+    """
+    Most writes give a value of the very class the box declares, through a
+    box with no write callback. Such a write runs no code of the builder:
+    nobody asks the box which instance it is working for, and the write
+    must not pay for the answer.
+
+    Implementation
+    --------------
+
+    Where the store is that of 'AttriBox', '_watchesWrites' finds nothing
+    for a hook to do and the class of the value is the field type itself,
+    the value is stored and nothing else is done. Every other write is the
+    full write of 'Object.__set__': one with a callback or a hook, one
+    through a subclass storing its own way, as 'FixBox' does, a value of a
+    subclass of the field type, whose instance check may be the builder's,
+    and a value to be cast or refused. The hooks and the callbacks are
+    looked at on every write, since one may be added after writes were
+    made.
+
+    Parameters
+    ----------
+
+    instance : Any
+      The instance written through.
+
+    value : Any
+      The value assigned.
+
+    **kwargs
+      Passed on to the hooks by the full write.
+
+    Raises
+    ------
+
+    MissingVariable
+      The box has no field type or no name, as a box installed with
+      'setattr' after the class was created.
+
+    MissingInstanceDict
+      The instance has no '__dict__'.
+
+    TypeException
+      The value is not of the field type and does not convert.
+    """
+    ownStore = type(self).__instance_set__
+    if ownStore is AttriBox.__instance_set__ and not self._watchesWrites():
+      if type(value) is self.getFieldType():
+        return self._store(instance, value)
+    super().__set__(instance, value, **kwargs)
+
   def _settleReadsPlainly(self, ) -> None:
     """
     The '_settleReadsPlainly' method settles, once for the box, whether a

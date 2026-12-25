@@ -122,3 +122,26 @@ for every combination as the class is made.
     eight combinations with itself, so a class of up to three flags is as
     it was and a value that cannot be had is mostly found at the class
     statement. Built on his word, tests first.
+
+---
+
+### Optimize writes of a box
+
+A write through an `AttriBox` with no callback takes 1759 ns, against
+227 in a prototype that stores the value at once, as a read has returned
+it since 1.2.0.
+
+- Status: UNDERWAY
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it goes out with the next dev build
+- History:
+  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
+    day; kept in `tmp/speed_2026_12_25`.
+  - 2026-12-25 UNDERWAY. The reasons behind `AttriBox` were tested by
+    taking each out on a copy. The record of the access on a read and the
+    copy of a default each hold up promises and stay. A write that no code
+    of the builder watches needs no record, and stores at once now, built
+    on the author's word, tests first. The first read was part of this item
+    and is left as it is, on his word.

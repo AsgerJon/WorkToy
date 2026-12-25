@@ -258,6 +258,25 @@ one a value that cannot be had for a later combination fails where that
 combination is first used, and no longer at the class statement. `dir` of
 such a class lists the combinations made so far.
 
+### A write through an `AttriBox` stores the value at once
+
+A write through a box with no write callback, of a value whose class is
+the field type itself, runs no code that would ask for `self.instance`, so
+the box no longer keeps a record of the access for it. Such a write takes
+about 0.45 microseconds where it took about 1.8, measured on Python 3.15:
+
+    class Point(BaseObject):
+      x = AttriBox[float](0.)
+
+    Point().x = 2.5   # stored at once
+    Point().x = 2     # converted to 'float' first, as before
+
+A write with a callback, one through a box class with a write hook or a
+store of its own, as `FixBox`, a value of a subclass of the field type and
+one that has to be converted go the way they went, and every write stores
+and refuses what it did. The first read, which builds the default for each
+instance, is as it was.
+
 ### A `Field` is read faster, and `import worktoy` loads less
 
 An access through a `Field`, or any descriptor based on `Object`, no

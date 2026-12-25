@@ -6,7 +6,10 @@ making the access, so accessor hooks can read the current instance and
 owner instead of receiving them as arguments. A read that runs no code
 but that of 'AttriBox' makes no record: with no read callback
 registered and none of 'hookPreGet', 'hookOnGet' and '__instance_get__'
-overridden, a value already stored is returned as it is.
+overridden, a value already stored is returned as it is. Neither does a
+write that runs none: with no write callback registered and none of
+'hookPreSet', 'hookOnSet' and '__instance_set__' overridden, a value whose
+class is the field type itself is stored as it is.
 
 Accessed through the owning class, a descriptor returns itself.
 Accessed through an instance, it runs the accessor appropriate for

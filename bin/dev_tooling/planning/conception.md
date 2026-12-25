@@ -68,24 +68,6 @@ why it tripled has not been looked into.
 
 ---
 
-### Optimize writes and first reads of a box
-
-A write through an `AttriBox` with no callback takes 1759 ns, against
-227 in a prototype that stores the value at once, as a read has returned
-it since 1.2.0. An object made and its first box read take 9800 ns,
-against 2106 where a default such as `0.` is built once for the box.
-
-- Status: CONCEPTION
-- Level: micro
-- Scale: medium
-- Release: none
-- Next: the author's word on the prototype
-- History:
-  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
-    day; kept in `tmp/speed_2026_12_25`.
-
----
-
 ### Optimize calls of a flexible overload
 
 A call of a method declared with `overload.flex` of up to three classes

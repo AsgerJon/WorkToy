@@ -91,8 +91,9 @@ under overloads, 'Let a signature name a class made later', added on
     at UNDERWAY under The speed of the core, on the author's word, and
     after it 'Skip empty hook phases in the full read', 'Load the
     packages a program does not use at first use', 'Optimize Dispatcher
-    calls on overloads' and 'Make a combination of flags when it is first
-    asked for'. In the tree, not yet published.
+    calls on overloads', 'Make a combination of flags when it is first
+    asked for' and 'Optimize writes of a box'. In the tree, not yet
+    published.
 
 ## Overloads
 
