@@ -18,7 +18,7 @@ file of the new one.
 | `REJECTED` | [rejected.md](rejected.md) | 1 |
 | `PENDING` | [pending.md](pending.md) | 6 |
 | `READY` | [ready.md](ready.md) | 2 |
-| `UNDERWAY` | [underway.md](underway.md) | 1 |
+| `UNDERWAY` | [underway.md](underway.md) | 2 |
 | `DEV` | [dev.md](dev.md) | 4 |
 | `RC` | [rc.md](rc.md) | 0 |
 | `LTS` | [lts.md](lts.md) | 5 |
@@ -83,7 +83,7 @@ Measured on 2026-11-12 with Python 3.15:
 | overloaded call         |        30 ns |  937 ns |
 | instance made           |        65 ns | 1244 ns |
 
-Items: 7 at `CONCEPTION`, 1 at `READY`, 1 at `UNDERWAY`.
+Items: 7 at `CONCEPTION`, 1 at `READY`, 2 at `UNDERWAY`.
 
 ### Warnings, deprecations and the next major version
 

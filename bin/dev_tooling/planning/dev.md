@@ -80,7 +80,8 @@ under overloads, 'Let a signature name a class made later', added on
     tree, not yet published.
   - 2026-12-25 DEV. The item 'Let a class inherit the dispatcher of its
     base' joined it, at UNDERWAY under The speed of the core, on the
-    author's word. In the tree, not yet published.
+    author's word, and 'Gather the hooks of a namespace once for each
+    class statement' after it. In the tree, not yet published.
 
 ## Overloads
 

@@ -38,3 +38,23 @@ the overloads its own way.
     class with two `EZData` bases took over the dispatcher of an
     overloaded `asDict`, and `a + b` asked the `__radd__` of a subclass
     that declares none before the `__add__` of its base.
+
+---
+
+### Gather the hooks of a namespace once for each class statement
+
+Every line of a class body gathered the hooks of its namespace class
+anew, which cost more than running them. They are gathered once for each
+class statement now, so a class with boxes, fields and overloads is made
+about 9 percent faster. A namespace class reimplementing `classGetHooks`
+is still asked for each class, and a hook added to a namespace class
+while a body runs serves the next one.
+
+- Status: UNDERWAY
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it goes out with the next dev build
+- History:
+  - 2026-12-25 UNDERWAY. Found in the same search, and built on the
+    author's word for `1.3.0-dev7`, tests first.

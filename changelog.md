@@ -206,6 +206,10 @@ are not built on each other overload it, at `__eq__` and `__hash__`, and
 where a namespace class gathers the overloads its own way, as by
 reimplementing `collectFallback`.
 
+The hooks of a namespace class are gathered once for each class
+statement, and no longer for each line of its body. A hook added with
+`addHook` while a body runs serves the class statements after it.
+
 ### New names
 
 - `abstract` in `worktoy.dispatch`.

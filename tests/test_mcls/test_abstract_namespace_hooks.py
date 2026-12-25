@@ -124,6 +124,45 @@ class TestAbstractNamespaceHooks(MclsTest):
     names = [hook.getFieldName() for hook in Sub.classGetHooks()]
     self.assertEqual(names, ['reservedNameHook', 'nameHook', 'own', 'late'])
 
+  def test_gathered_once_for_each_class_statement(self) -> None:
+    asked = []
+
+    class Space(AbstractNamespace):
+      """Answers for its hooks itself and notes each asking."""
+
+      @classmethod
+      def classGetHooks(cls) -> list:
+        asked.append(cls)
+        return super().classGetHooks()
+
+    del asked[:]
+    first = Space(LoggedMeta, 'A', ())
+    for i in range(5):
+      first['name%d' % i] = i
+      self.assertEqual(first['name%d' % i], i)
+    del first['name0']
+    self.assertNotIn('name0', first.compile())
+    self.assertEqual(asked, [Space])
+
+    late = LoggingHook()
+    object.__setattr__(late, '__field_name__', 'late')
+    Space.addHook(late)
+    del asked[:]
+    second = Space(LoggedMeta, 'B', ())
+    second['name'] = 1
+    self.assertEqual(asked, [Space])
+    self.assertIs([*second.getHooks()][-1], late)
+    self.assertNotIn(late, [*first.getHooks()])
+
+  def test_hooks_bound_anew_past_a_nested_body(self) -> None:
+    outer = ClaimedSpace(LoggedMeta, 'Outer', ())
+    inner = ClaimedSpace(LoggedMeta, 'Inner', ())
+    for space in (outer, inner, outer):
+      for hook in space.getHooks():
+        with self.subTest(space=space.getClassName(),
+                          hook=hook.getFieldName()):
+          self.assertIs(hook.space, space)
+
   def test_hooks_bound_to_namespace(self) -> None:
     space = ClaimedSpace(LoggedMeta, 'A', ())
     bound = [*space.getHooks()]

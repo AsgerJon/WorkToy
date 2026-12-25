@@ -105,12 +105,11 @@ against 2106 where a default such as `0.` is built once for the box.
 
 ---
 
-### Optimize the running of a class body
+### Work out the bases of an overloaded name once for each class
 
-Every line of a class body collects the hooks of its namespace class
-anew, and the bases that have a say at an overloaded name are worked out
-eight times for each name. Kept instead, making the classes of a
-stand-in library took 0.50 s where it took 0.82 s.
+As a class is compiled, the bases that have a say at an overloaded name
+are worked out eight times for each name. Kept instead, making the 148
+classes of a stand-in library took 0.33 s where it took 0.45 s.
 
 - Status: CONCEPTION
 - Level: micro
@@ -119,7 +118,8 @@ stand-in library took 0.50 s where it took 0.82 s.
 - Next: the author's word on the prototype
 - History:
   - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
-    day; kept in `tmp/speed_2026_12_25`.
+    day; kept in `tmp/speed_2026_12_25`. The other half of the idea, the
+    hooks gathered once for each class statement, stands at UNDERWAY.
 
 ---
 

@@ -72,6 +72,7 @@ class AbstractNamespace(dict):
   __compiled_space__ = None
   __shadow_space__ = None
   __claimed_deletions__ = None
+  __gathered_hooks__: Optional[Hooks] = None
 
   #  Public Variables
   reservedNameHook = ReservedNamespaceHook()
@@ -136,9 +137,31 @@ class AbstractNamespace(dict):
     return cls.__owner_hooks_list_name__
 
   def getHooks(self, ) -> Iterator[AbstractSpaceHook]:
+    """
+    Every line of a class body runs through the hooks, and gathering them
+    costs more than running them, so they must be gathered once for each
+    class statement and not for each line. A namespace class may
+    reimplement 'classGetHooks', and must still be asked for each class.
+
+    Implementation
+    --------------
+
+    What 'classGetHooks' gives is kept on the namespace at the first
+    asking, so a hook added to the namespace class later serves the class
+    statements after. Each hook is bound to the namespace anew at every
+    asking, since the body of a nested class binds the same hooks to a
+    namespace of its own.
+
+    Yields
+    ------
+
+    AbstractSpaceHook
+      Each hook, bound to this namespace, in the order they run.
+    """
+    if self.__gathered_hooks__ is None:
+      self.__gathered_hooks__ = self.classGetHooks()
     cls = type(self)
-    hooks = self.classGetHooks()
-    for hook in hooks:
+    for hook in self.__gathered_hooks__:
       out = hook.__get__(self, cls, )
       yield out
 
