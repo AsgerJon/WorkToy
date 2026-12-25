@@ -47,11 +47,15 @@ class RefusedLateClasses(TestCase):
     self.assertEqual(ran, [])
 
   def test_name_of_two_classes(self) -> None:
-    for module in ('left', 'right'):
+    #  Kept, since a class nobody holds is gone once Python cleans up.
+    made = [
       BaseMeta('SharedName', (BaseObject,), {'__module__': module})
+      for module in ('left', 'right')
+    ]
     with self.assertRaises(Exception) as refused:
       _ = BaseMeta.WAIT['SharedName']
     self.assertIsInstance(refused.exception, DuplicateLateClass)
+    self.assertEqual(len(made), 2)
 
   def test_call_before_the_class(self) -> None:
     class Early(BaseObject):

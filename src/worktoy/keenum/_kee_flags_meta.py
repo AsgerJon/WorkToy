@@ -9,14 +9,15 @@ from typing import TYPE_CHECKING
 from ..desc import AttriBox
 from ..mcls import BaseMeta
 from ..mcls._late_registry import _LateRegistry
-from ..utilities import textFmt, joinWords
+from ..utilities import textFmt, joinWords, maybe
 from ..waitaminute.keenum import KeeResolveError, KeeWriteOnceError
 from ..waitaminute.keenum import KeeMemberNameError, KeeTypeException
 from . import Kee
 from . import KeeFlagsSpace as KFSpace
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
-  from typing import TypeAlias, Self, Any, Iterator, Union
+  from typing import TypeAlias, Self, Any, Iterator, Iterable, Union
+  from typing import Optional
 
   from . import KeeFlags, KeeFlagsMeta
 
@@ -30,6 +31,10 @@ _EMPTY: MappingProxyType = MappingProxyType({})
 #  flag members a member combines, to that member. Every class holding
 #  those flags holds that member. The strong references are deliberate.
 _COMBINATIONS: dict = {}
+
+#  How many combinations a class makes with itself: all of them for up to
+#  three flags.
+_FIRST_MEMBERS: int = 8
 
 
 class KeeFlagsMeta(BaseMeta):
@@ -45,17 +50,21 @@ class KeeFlagsMeta(BaseMeta):
   'type.__call__', the declaration placed on the class first. Then it
   gives the class one member per combination of those flags, 2 ** N for
   N flags, in the order of their bit masks over the flags of the class.
-  One member stands for each set of flags in the whole process: a
-  combination some class built already, 'NULL' and the members of every
-  base among them, is that very member, and only a combination no class
-  built yet is built by this one, through 'type.__call__'. Each member is
-  bound at the name that joins its flags in the order of this class,
-  and records the class among its owners. 'memberList' holds the members
-  by mask, 'memberDict' by the names of their flags, and 'flags' the
-  flags of the class.
+  They double with every flag and a program uses few of them, so only the
+  first eight are made with the class, which are all of a class of up to
+  three flags. Any other is made when it is first asked for, by its name,
+  its mask, an operator or in turn; see '_combinationOf'. One member
+  stands for each set of flags in the whole process: a combination made
+  already, 'NULL' and the members of every base among them, is that very
+  member, and one not made yet belongs to the class that was the first to
+  have all its flags, and is built by it through 'type.__call__'. Each
+  member is found at the name that joins its flags in the order of the
+  class. 'memberList' holds the members by mask, 'memberDict' by the names
+  of their flags, both making every one of them, and 'flags' the flags of
+  the class.
 
   The value of a member comes from the '_getValue' of the class that
-  built it, read once, after the class has its flags. A flag declared
+  built it, read once, as the member is made. A flag declared
   with a 'Kee' is valued as the 'Kee' is; every other member by its
   name. 'valueType' is the type of the value of the first flag, and no
   combination may contain a member whose value is not an instance of
@@ -80,8 +89,20 @@ class KeeFlagsMeta(BaseMeta):
   for one of them, such as '__class_len__', is refused with
   'ShadowedClassHook'; the hooks for the other operations, such as
   '__class_str__', '__class_hash__' or '__class_subclasscheck__', work
-  as on any class.
+  as on any class. So does '__class_getattr__', which is asked for a name
+  that is no combination.
+
+  Attributes
+  ----------
+
+  __flag_bits__ : dict
+    From the name of each flag of the class to its bit.
+
+  __made_members__ : dict
+    From a mask to the member there, for the members made so far.
   """
+
+  __chained_hooks__: tuple = ('__class_getattr__',)
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  NAMESPACE  # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -93,10 +114,9 @@ class KeeFlagsMeta(BaseMeta):
   #  Private Variables
   __allow_instantiation__ = None
   __flag_order__: tuple = ()
-  __member_list__: list = []
-  __member_dict__ = _EMPTY
-  __member_ids__ = _EMPTY
-  __valued_members__ = _EMPTY
+  __flag_bits__ = _EMPTY
+  __made_members__ = _EMPTY
+  __valued_members__: Optional[dict] = None
   __value_scan__: bool = False
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -125,10 +145,10 @@ class KeeFlagsMeta(BaseMeta):
     return type(flags[0].value)
 
   def _getMemberList(cls) -> list[KeeFlags]:
-    return cls.__member_list__
+    return [*cls]
 
   def _getMemberDict(cls) -> dict[frozenset[str], KeeFlags]:
-    return cls.__member_dict__
+    return {member.names: member for member in cls}
 
   flags = property(_getFlags)
   memberList = property(_getMemberList)
@@ -156,8 +176,8 @@ class KeeFlagsMeta(BaseMeta):
   ) -> Self:
     """
     The '__new__' method builds the class, records it as the root when
-    declared with the class keyword '_root', then gives it its flags,
-    its members and its table of values. Where one of them is refused
+    declared with the class keyword '_root', then gives it its flags
+    and its first members. Where one of them is refused
     there is no such class, and '_LateRegistry.withdraw' has what waited
     for it wait again.
     """
@@ -170,7 +190,6 @@ class KeeFlagsMeta(BaseMeta):
     try:
       cls._createFlags()
       cls._createMembers()
-      cls._createValued()
     except BaseException:
       _LateRegistry.withdraw(cls)
       raise
@@ -182,8 +201,10 @@ class KeeFlagsMeta(BaseMeta):
     Rebinding a name that currently holds an enumeration member raises
     'KeeWriteOnceError': the members of an enumeration are write-once
     constants, and 'memberList' and 'memberDict' would keep serving the
-    original member anyway.
+    original member anyway. So does binding the name of a combination that
+    nothing asked for yet.
     """
+    cls._guardCombination(name)
     try:
       existing = cls.__dict__[name]
     except KeyError:
@@ -200,6 +221,7 @@ class KeeFlagsMeta(BaseMeta):
     'KeeWriteOnceError' unconditionally: no stage of class construction
     deletes a member, so no window exists.
     """
+    cls._guardCombination(name)
     try:
       existing = cls.__dict__[name]
     except KeyError:
@@ -209,6 +231,30 @@ class KeeFlagsMeta(BaseMeta):
       if keeClass is not None and isinstance(existing, keeClass):
         raise KeeWriteOnceError(existing, name)
     BaseMeta.__delattr__(cls, name)
+
+  def __getattr__(cls, name: str) -> Any:
+    """
+    The name of a combination nothing asked for yet must read as that of
+    any other member does. A name that is no combination is missing, as on
+    any class.
+
+    Implementation
+    --------------
+
+    Python calls this method for a name neither the class nor a base holds.
+    The classes along the resolution order are asked in turn, since a base
+    with its flags in another order has names of its own, and the member is
+    bound at its name there. 'AbstractMetaclass' answers for any other
+    name, through '__class_getattr__' where the class defines it.
+    """
+    for klass in cls.__mro__:
+      if isinstance(klass, KeeFlagsMeta):
+        mask = cls._maskIn(klass.__flag_bits__, name)
+        if mask is not None:
+          member = klass._memberAt(mask)
+          type.__setattr__(klass, name, member)
+          return member
+    return BaseMeta.__getattr__(cls, name)
 
   def __call__(cls, *args, **kwargs) -> Any:
     """
@@ -225,10 +271,11 @@ class KeeFlagsMeta(BaseMeta):
     return cls._resolveMember(*args)
 
   def __len__(cls) -> int:
-    return len(cls.__member_list__)
+    return cls._countMembers()
 
   def __iter__(cls, ) -> Iterator[KeeFlags]:
-    return iter(cls.__member_list__)
+    for mask in range(cls._countMembers()):
+      yield cls._memberAt(mask)
 
   def __contains__(cls, identifier: Any) -> bool:
     """
@@ -256,16 +303,124 @@ class KeeFlagsMeta(BaseMeta):
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
   @staticmethod
-  def _findCombination(flags: frozenset) -> Any:
+  def _ownersOf(flags: Iterable) -> list[type]:
     """
-    The '_findCombination' method gives the member combining exactly the
-    flags of the set, or 'NotImplemented' when no class built one, so an
-    operator on members of classes that no class combines refuses.
+    The classes holding every one of the flags, in the order they were
+    made. Each flag knows the classes holding it.
+    """
+    owners = None
+    for flag in flags:
+      if owners is None:
+        owners = [*flag.__member_owners__]
+      else:
+        held = flag.__member_owners__
+        owners = [cls for cls in owners if cls in held]
+    return maybe(owners, [])
+
+  @classmethod
+  def _combinationOf(mcls, flags: frozenset) -> Any:
+    """
+    One member stands for a set of flags in the whole process, whoever asks
+    for it first and in whatever way. It is made when it is first asked
+    for, by the class that was the first to have all the flags, as if it
+    had been made with that class.
+
+    Implementation
+    --------------
+
+    A combination made already is found in the table of the process. Two
+    threads may make one at once; the table keeps the first it is given,
+    and both receive that one.
+
+    Parameters
+    ----------
+
+    flags : frozenset
+      The flag members to combine.
+
+    Returns
+    -------
+
+    KeeFlags
+      The member, or 'NotImplemented' where no class holds all the flags,
+      so an operator on members no class combines refuses.
     """
     try:
       return _COMBINATIONS[flags]
     except KeyError:
+      owners = mcls._ownersOf(flags)
+    if not owners:
       return NotImplemented
+    member = owners[0]._makeCombination(flags)
+    return _COMBINATIONS.setdefault(flags, member)
+
+  def _makeCombination(cls, flags: frozenset) -> KeeFlags:
+    highs, mask = [], 0
+    for bit, flag in enumerate(cls.__flag_order__):
+      if flag in flags:
+        highs.append(flag)
+        mask |= 1 << bit
+    member = type.__call__(cls, (*highs,), mask)
+    member._settleValue()
+    return member
+
+  def _countMembers(cls) -> int:
+    return 1 << len(cls.__flag_order__)
+
+  def _flagsAt(cls, mask: int) -> frozenset:
+    flags = enumerate(cls.__flag_order__)
+    return frozenset(flag for bit, flag in flags if mask & (1 << bit))
+
+  def _memberAt(cls, mask: int) -> KeeFlags:
+    """
+    The member of a bit mask over the flags of the class, made when nothing
+    asked for it before.
+    """
+    made = cls.__made_members__
+    if mask not in made:
+      made[mask] = cls._combinationOf(cls._flagsAt(mask))
+    return made[mask]
+
+  @staticmethod
+  def _maskIn(bits: dict, name: str) -> Optional[int]:
+    """
+    A name is that of a combination when it joins the names of its flags by
+    '_' in the order of the class, or is 'NULL'. No flag has an underscore
+    in its name, so the parts of the name tell.
+
+    Parameters
+    ----------
+
+    bits : dict
+      From the name of each flag to its bit.
+
+    name : str
+      The name.
+
+    Returns
+    -------
+
+    int or None
+      The bit mask of the combination, or 'None' for any other name.
+    """
+    if name == 'NULL':
+      return 0
+    mask = 0
+    for part in name.split('_'):
+      if part not in bits:
+        return None
+      bit = 1 << bits[part]
+      if bit <= mask:
+        #  This branch is reached by the following:
+        #  - The flags are named out of order, or one of them twice
+        return None
+      mask |= bit
+    return mask
+
+  def _guardCombination(cls, name: str) -> None:
+    mask = cls._maskIn(cls.__flag_bits__, name)
+    if mask is not None:
+      raise KeeWriteOnceError(cls._memberAt(mask), name)
 
   def _createFlags(cls) -> None:
     """
@@ -309,15 +464,64 @@ class KeeFlagsMeta(BaseMeta):
     for flag in built:
       _COMBINATIONS[frozenset((flag,))] = flag
 
+  def _refuseMemberNames(cls, bits: dict) -> None:
+    """
+    A name the class body binds itself may not be that of a member, which
+    would replace it without a word. The names of the body are those the
+    namespace kept; the namespace argument of '__new__' is a plain
+    dictionary with the flag names still in it when the class is built by
+    calling the metaclass with one.
+
+    Raises
+    ------
+
+    KeeMemberNameError
+      The class body binds the name of a member.
+    """
+    namespace = type.__getattribute__(cls, '__namespace__')
+    clashes = []
+    for name in dict.keys(namespace):
+      mask = cls._maskIn(bits, name)
+      if mask is not None:
+        clashes.append((mask, name))
+    if clashes:
+      _, name = min(clashes)
+      raise KeeMemberNameError(cls.__name__, name)
+
+  def _firstMasks(cls, bits: dict) -> list[int]:
+    """
+    A class makes its first eight combinations as it is made, so a value
+    that cannot be had for one of them fails at the class statement, and
+    every flag. A name some base holds, as a value it bound there itself,
+    would be found before the class is asked for its member, so the member
+    of such a name must be there from the start as well.
+
+    Parameters
+    ----------
+
+    bits : dict
+      From the name of each flag of the class to its bit.
+
+    Returns
+    -------
+
+    list[int]
+      The bit masks of the members to make with the class, ascending.
+    """
+    out = {*range(min(_FIRST_MEMBERS, cls._countMembers()))}
+    out.update(1 << bit for bit in bits.values())
+    for base in cls.__mro__[1:]:
+      for name in [*vars(base)]:
+        mask = cls._maskIn(bits, name)
+        if mask is not None:
+          out.add(mask)
+    return sorted(out)
+
   def _createMembers(cls) -> None:
     """
-    One member per bit mask over the flags of the class, in mask order,
-    each bound at the name joining its flags in the order of the class. A
-    name the class body binds itself is refused before any member is
-    bound, since the member would replace it without a word. The names
-    of the body are those the namespace kept; the namespace argument of
-    '__new__' is a plain dictionary with the flag names still in it when
-    the class is built by calling the metaclass with one.
+    The class receives its first members, each bound at the name joining
+    its flags in the order of the class. Nothing is entered anywhere before
+    every one of them has its value, so a refused class leaves none behind.
 
     Raises
     ------
@@ -326,62 +530,90 @@ class KeeFlagsMeta(BaseMeta):
       The class body binds the name of a member.
     """
     flags = cls.__flag_order__
-    namespace = type.__getattribute__(cls, '__namespace__')
-    members, names, byNames, ids = [], [], dict(), dict()
-    for mask in range(2 ** len(flags)):
-      highs = (*(f for bit, f in enumerate(flags) if mask & (1 << bit)),)
-      name = str.join('_', [flag.name for flag in highs]) or 'NULL'
-      if dict.__contains__(namespace, name):
-        raise KeeMemberNameError(cls.__name__, name)
-      key = frozenset(highs)
-      try:
-        member = _COMBINATIONS[key]
-      except KeyError:
-        member = type.__call__(cls, highs, mask)
-        member._settleValue()
-        _COMBINATIONS[key] = member
-      members.append(member)
-      names.append(name)
-      byNames[member.names] = member
-      ids[id(member)] = member
-    for name, member in zip(names, members):
+    bits = {flag.name: bit for bit, flag in enumerate(flags)}
+    cls._refuseMemberNames(bits)
+    made, fresh = dict(), dict()
+    for mask in cls._firstMasks(bits):
+      key = cls._flagsAt(mask)
+      member = cls._combinationOf(key)
+      if member is NotImplemented:
+        #  This branch is reached by the following:
+        #  - No class made before holds all of these flags
+        member = fresh[key] = cls._makeCombination(key)
+      made[mask] = member
+    _COMBINATIONS.update(fresh)
+    type.__setattr__(cls, '__flag_bits__', bits)
+    type.__setattr__(cls, '__made_members__', made)
+    type.__setattr__(cls, '__valued_members__', None)
+    for member in (made[0], *flags):
       member._addOwner(cls)
-      type.__setattr__(cls, name, member)
-    type.__setattr__(cls, '__member_list__', members)
-    type.__setattr__(cls, '__member_dict__', byNames)
-    type.__setattr__(cls, '__member_ids__', ids)
+    for mask, member in made.items():
+      names = [flag.name for bit, flag in enumerate(flags)
+               if mask & (1 << bit)]
+      type.__setattr__(cls, str.join('_', names) or 'NULL', member)
+
+  def _valuedMembers(cls) -> Iterable:
+    """
+    A lookup by value compares the values of the members, and must not make
+    every combination of a large class for it. A combination is valued by
+    its name unless a class says otherwise, as 'NULL' is, and a name is
+    looked up as one, so only the flags are left to compare then.
+
+    Implementation
+    --------------
+
+    A class says otherwise by writing '_getValue', and a combination may
+    belong to any class holding one of the flags, so each of those is
+    looked at. Where one does, every member of the class is given.
+
+    Returns
+    -------
+
+    Iterable
+      The members whose values a lookup compares, in the order of their
+      masks.
+    """
+    default = KeeFlagsMeta.__kee_class__._getValue
+    for flag in cls.__flag_order__:
+      for owner in flag.__member_owners__:
+        if owner._getValue is not default:
+          return cls
+    return cls.__flag_order__
 
   def _createValued(cls) -> None:
     """
     Each hashable value maps to the lowest-indexed member holding it. A
     single unhashable value raises the flag '__value_scan__', and value
-    lookups then go through the members in turn.
+    lookups then go through the members in turn. The first lookup by value
+    asks for it.
     """
     valued = dict()
-    for member in cls.__member_list__:
+    for member in cls._valuedMembers():
       try:
         hash(member.value)
       except TypeError:
         type.__setattr__(cls, '__value_scan__', True)
-        return
+        break
       if member.value in valued:
         continue
       valued[member.value] = member
     type.__setattr__(cls, '__valued_members__', valued)
-    type.__setattr__(cls, '__value_scan__', False)
 
   def _holds(cls, obj: Any) -> bool:
     """
     The members of a class are its own and those it shares with its
     bases, and a member of a subclass belongs to it as well. Only an
     object whose class a 'KeeFlagsMeta' built can be either, so anything
-    else is refused before a table is read. The class holds every member
-    its table of ids maps, so an id found there is taken by that member
-    alone.
+    else is refused first. One member stands for a set of flags, so a
+    member whose flags are all among those of the class is its own.
     """
     if not isinstance(type(obj), KeeFlagsMeta):
       return False
-    if id(obj) in cls.__member_ids__:
+    flags = cls.__flag_order__
+    for high in obj.__member_flags__:
+      if not any(high is flag for flag in flags):
+        break
+    else:
       return True
     return True if type.__subclasscheck__(cls, type(obj)) else False
 
@@ -391,9 +623,8 @@ class KeeFlagsMeta(BaseMeta):
     the flags of the class, its position in 'memberList'. A mask outside
     the range, a negative one included, raises 'KeeResolveError'.
     """
-    members = cls.__member_list__
-    if 0 <= index < len(members):
-      return members[index]
+    if 0 <= index < cls._countMembers():
+      return cls._memberAt(index)
     raise KeeResolveError(cls, index)
 
   def _resolveName(cls, name: str) -> KeeFlags:
@@ -407,12 +638,19 @@ class KeeFlagsMeta(BaseMeta):
     """
     upperName = name.upper()
     if upperName == 'NULL':
-      return cls.__member_list__[0]
-    names = frozenset(upperName.split('_'))
-    byNames = cls.__member_dict__
-    if names in byNames:
-      return byNames[names]
-    raise KeeResolveError(cls, name)
+      return cls._memberAt(0)
+    member = cls._memberNamed(upperName.split('_'))
+    if member is None:
+      raise KeeResolveError(cls, name)
+    return member
+
+  def _memberNamed(cls, names: Iterable) -> Optional[KeeFlags]:
+    bits, mask = cls.__flag_bits__, 0
+    for name in names:
+      if name not in bits:
+        return None
+      mask |= 1 << bits[name]
+    return cls._memberAt(mask)
 
   def _resolveNames(cls, *identifiers: Any) -> KeeFlags:
     """
@@ -427,10 +665,10 @@ class KeeFlagsMeta(BaseMeta):
     names = set()
     for identifier in identifiers:
       names.update(cls._resolveMember(identifier).names)
-    key = frozenset(names)
-    if key in cls.__member_dict__:
-      return cls.__member_dict__[key]
-    raise KeeResolveError(cls, identifiers)
+    member = cls._memberNamed(names)
+    if member is None:
+      raise KeeResolveError(cls, identifiers)
+    return member
 
   def _resolveValue(cls, value: Any) -> KeeFlags:
     """
@@ -442,6 +680,13 @@ class KeeFlagsMeta(BaseMeta):
     anything. A 'bool' is compared with 'bool' values alone, though it
     is an 'int', as a 'KeeNum' of 'int' values refuses one.
     """
+    if isinstance(value, str):
+      #  This branch is reached by the following:
+      #  - A direct call: '_resolveMember' takes a text for a name. The
+      #    combinations are valued by their names, so each is looked at.
+      return cls._scanValues(value, cls)
+    if cls.__valued_members__ is None:
+      cls._createValued()
     if not cls.__value_scan__:
       try:
         hash(value)
@@ -454,7 +699,10 @@ class KeeFlagsMeta(BaseMeta):
         member = valued[value]
         if cls._valueMatches(value, member.value):
           return member
-    for member in cls.__member_list__:
+    return cls._scanValues(value, cls._valuedMembers())
+
+  def _scanValues(cls, value: Any, members: Iterable) -> KeeFlags:
+    for member in members:
       if cls._valueMatches(value, member.value):
         return member
     raise KeeResolveError(cls, value)
@@ -468,7 +716,7 @@ class KeeFlagsMeta(BaseMeta):
 
   def _resolveMember(cls, *identifier: Any) -> KeeFlags:
     if not identifier:
-      return cls.__member_list__[0]
+      return cls._memberAt(0)
     if len(identifier) > 1:
       return cls._resolveNames(*identifier)
     identifier = identifier[0]

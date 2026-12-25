@@ -509,7 +509,8 @@ class Object(metaclass=MetaType):
     'DELETED' turned into 'MissingVariable', 'hookOnGet', and pop the frame
     even when something raises. Each hook runs through '_runReadHook',
     which refuses a read reaching the hooks while a hook of this read
-    still runs for the same instance.
+    still runs for the same instance. Where '_watchesReads' finds nothing
+    for either hook to do, neither phase runs.
 
     Parameters
     ----------
@@ -541,6 +542,12 @@ class Object(metaclass=MetaType):
       return self
     self.createContext(instance, owner)
     try:
+      if not self._watchesReads():
+        #  This branch is reached by the following:
+        #  - The descriptor has no read hook and no read callback, as most
+        #    computed attributes have none
+        value = self.__instance_get__(instance, owner)
+        return self._deletedGuard(instance, value)
       self._runReadHook('preGet', self.hookPreGet, instance)
       value = self.__instance_get__(instance, owner)
       value = self._deletedGuard(instance, value)
@@ -548,6 +555,39 @@ class Object(metaclass=MetaType):
     finally:
       self.exitContext()
     return value
+
+  def _watchesReads(self, ) -> bool:
+    """
+    Most descriptors have nothing to run around a read, and such a read
+    must not pay for the phases of the two hooks.
+
+    Implementation
+    --------------
+
+    The hooks are looked up on the class of the descriptor and compared
+    with those of 'Object', which do nothing. One of the two is enough for
+    both phases to run, so a hook reading its own attribute meets the
+    refusal of '_runReadHook' before anything is fetched again.
+
+    Returns
+    -------
+
+    bool
+      Whether the class writes 'hookPreGet' or 'hookOnGet'.
+    """
+    cls = type(self)
+    if cls.hookPreGet is not Object.hookPreGet:
+      return True
+    return False if cls.hookOnGet is Object.hookOnGet else True
+
+  def _watchesWrites(self, ) -> bool:
+    """
+    As '_watchesReads', for 'hookPreSet' and 'hookOnSet'.
+    """
+    cls = type(self)
+    if cls.hookPreSet is not Object.hookPreSet:
+      return True
+    return False if cls.hookOnSet is Object.hookOnSet else True
 
   def _runReadHook(
       self,
@@ -629,7 +669,8 @@ class Object(metaclass=MetaType):
     Push '(instance, type(instance))', call 'hookPreSet'; unless it raised
     'SkipSet', call '__instance_set__' and then 'hookOnSet' with what it
     returned, or with the value as assigned when it returned 'None'; pop
-    the frame even when something raises.
+    the frame even when something raises. Where '_watchesWrites' finds
+    nothing for either hook to do, '__instance_set__' alone is called.
 
     Parameters
     ----------
@@ -642,6 +683,11 @@ class Object(metaclass=MetaType):
     """
     self.createContext(instance, type(instance))
     try:
+      if not self._watchesWrites():
+        #  This branch is reached by the following:
+        #  - The descriptor has no write hook and no write callback
+        self.__instance_set__(instance, newValue, **kwargs)
+        return
       try:
         self.hookPreSet(instance, newValue, **kwargs)
       except SkipSet:

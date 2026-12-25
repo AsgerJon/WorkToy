@@ -44,27 +44,8 @@ method pays it at every call that is given a worktoy class.
 - Next: someone writes what it would take
 - History:
   - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
-  - 2026-12-25 CONCEPTION. The prototype of the item below hashes no
-    class in a call, which leaves the classes a project uses as keys
-    itself.
-
----
-
-### Optimize Dispatcher calls on overloads
-
-30 ns for a plain method against 937 ns.
-
-- Status: CONCEPTION
-- Level: micro
-- Scale: unsized
-- Release: none
-- Next: the author's word on the prototype
-- History:
-  - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
-  - 2026-12-25 CONCEPTION. A prototype remembers the function a set of
-    argument classes led to: 881 ns became 419, and 3340 became 426 for
-    a subclass given to an inherited overload. It is kept with its
-    measurements in `tmp/speed_2026_12_25`.
+  - 2026-12-25 CONCEPTION. An overloaded call hashes no class any more,
+    which leaves the classes a project uses as keys itself.
 
 ---
 
@@ -105,26 +86,6 @@ against 2106 where a default such as `0.` is built once for the box.
 
 ---
 
-### Make a combination of flags when it is first asked for
-
-A class of `KeeFlags` makes all its combinations as it is made, so each
-flag more doubles the work: 16 flags take 876 ms. In a prototype that
-makes a combination when it is first asked for they take 1.4 ms, and 30
-flags about as much. All tests and promises hold for it unchanged. A
-`_getValue` of the builder's own would run at that moment, and no longer
-for every combination as the class is made.
-
-- Status: CONCEPTION
-- Level: micro
-- Scale: medium
-- Release: none
-- Next: the author rules on the moment `_getValue` runs
-- History:
-  - 2026-12-25 CONCEPTION. Found and prototyped in the second search of
-    that day; kept in `tmp/speed_2026_12_25/b`.
-
----
-
 ### Optimize calls of a flexible overload
 
 A call of a method declared with `overload.flex` of up to three classes
@@ -139,24 +100,6 @@ arguments back in order in one step.
 - History:
   - 2026-12-25 CONCEPTION. Found and prototyped in the second search of
     that day; kept in `tmp/speed_2026_12_25/b`.
-
----
-
-### Load the packages a program does not use at first use
-
-`import worktoy` loads `work_test`, and with it `unittest`, and
-`lorem_ipsum` in every program. With both loaded at first use, and
-`inspect` and `dis` where they are called, it takes 59 ms where it takes
-106 on Python 3.15.
-
-- Status: CONCEPTION
-- Level: micro
-- Scale: small
-- Release: none
-- Next: the author's word on the prototype
-- History:
-  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
-    day; kept in `tmp/speed_2026_12_25`.
 
 ## Warnings, deprecations and the next major version
 

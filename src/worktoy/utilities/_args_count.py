@@ -6,7 +6,6 @@ The 'argsCount' function counts the positional parameters of a callable.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from inspect import signature, Parameter
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
   from typing import Callable
@@ -36,6 +35,8 @@ def argsCount(func: Callable) -> int:
   >>> argsCount(lambda a, b, *args, c=0: None)
   2
   """
+  #  Local import: 'inspect' is slow to load, and few programs come here.
+  from inspect import signature, Parameter
   func = getattr(func, '__func__', func)
   sig = signature(func)
   params = sig.parameters.values()

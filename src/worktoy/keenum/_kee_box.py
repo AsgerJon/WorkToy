@@ -164,7 +164,7 @@ class KeeBox(AttriBox):
     names = set()
     for arg in args:
       names.update(fieldNum[arg].names)
-    return fieldNum.memberDict[frozenset(names)]
+    return fieldNum._memberNamed(names)
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  Python API   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #

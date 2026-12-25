@@ -213,6 +213,67 @@ the class statements after it. A hook runs only in the phases it
 reimplements, in the same order as before, and still finds the namespace
 at `self.space`.
 
+### An overloaded call finds its function in one step
+
+A call passing exactly the classes a signature names was always found by
+one lookup. A call passing an object of a subclass was searched for, every
+time:
+
+    class Vet(BaseObject):
+
+      @overload(Animal)
+      def treat(self, patient) -> str: ...
+
+    Vet().treat(Dog())   # 'Dog' is based on 'Animal'
+
+The search is made once for `Dog` now, and its answer is remembered, so
+the next `Dog` is found by one lookup as well. Such a call takes about
+0.45 microseconds where it took about 2.5, measured on Python 3.15, one
+through an inherited overload 0.45 where it took 3.3, and one passing the
+class itself 0.45 where it took 0.9 to 1.3. The same function answers as
+before.
+
+- What rests on more than the classes of the arguments is worked out at
+  every call: a value that has to be cast, and a signature naming a class
+  with an instance check of its own, as an enumeration or a class of
+  Python's `abc`.
+- A worktoy class given other `__bases__` or another
+  `__class_instancecheck__` while the program runs is noticed, and what was
+  remembered is worked out anew. A plain Python class given other
+  `__bases__` is not, as `functools.singledispatch` does not notice it.
+- A class that is no longer used is forgotten and not kept alive.
+
+### A `KeeFlags` class of many flags is made at once
+
+The combinations of a flags class double with every flag, and all were
+made with the class: 16 flags took about a second. A class makes its flags
+and its first eight combinations now, and any other when it is first asked
+for, by name, by mask, through `|` or in turn. A class of 16 flags is made
+in about a millisecond. Every combination is there as before, one member
+for each.
+
+A `_getValue` of your own runs as its member is made. For a class of up to
+three flags, which has eight combinations, nothing changes. For a larger
+one a value that cannot be had for a later combination fails where that
+combination is first used, and no longer at the class statement. `dir` of
+such a class lists the combinations made so far.
+
+### A `Field` is read faster, and `import worktoy` loads less
+
+An access through a `Field`, or any descriptor based on `Object`, no
+longer runs the phases around it where no hook and no callback has
+anything to do there. A read of a `Field` takes about 1.2 microseconds
+where it took about 3, measured on Python 3.15, and a write about 1.5
+where it took 2.4. `self.instance` and `self.owner` answer during the
+access as before. An accessor is still found on the class at every
+access, so an override in a subclass is followed.
+
+`import worktoy` no longer loads `worktoy.work_test`, which brings
+`unittest` with it, and `worktoy.lorem_ipsum`. Each is loaded when a
+program first uses it, and `worktoy.work_test` is there after
+`import worktoy` as before. The import takes about 60 milliseconds where
+it took about 105.
+
 ### New names
 
 - `abstract` in `worktoy.dispatch`.

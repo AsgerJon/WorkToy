@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from ..core import MetaType
 from ..core.sentinels import METACALL, SentinelMeta
+from ..dispatch._call_memory import _CallMemory
 from ..utilities import maybe
 from ..waitaminute import MissingVariable
 from . import AbstractNamespace as ASpace
@@ -21,6 +22,10 @@ if TYPE_CHECKING:  # pragma: no cover, no mutate
   AMeta: TypeAlias = Union[MetaType, AbstractMetaclass, type]
 
   Base: TypeAlias = tuple[type, ...]
+
+
+#  What 'isinstance' answers for the objects of a class rests on these.
+_DECIDING_ISINSTANCE: tuple = ('__bases__', '__class_instancecheck__')
 
 
 class AbstractMetaclass(MetaType, metaclass=MetaType):
@@ -503,14 +508,29 @@ class AbstractMetaclass(MetaType, metaclass=MetaType):
     return cls.__class_getattr__(name, )
 
   def __setattr__(cls, name: str, value: Any) -> None:
+    """
+    A class may take over the writing of its own attributes, by defining
+    '__class_setattr__'. Either way, a class given other bases or another
+    instance check while the program runs changes what 'isinstance'
+    answers, and the dispatchers must forget what they remember of it.
+    """
     if cls.__class_setattr__ is METACALL:
-      return super().__setattr__(name, value)
-    return cls.__class_setattr__(name, value)
+      super().__setattr__(name, value)
+    else:
+      cls.__class_setattr__(name, value)
+    if name in _DECIDING_ISINSTANCE:
+      _CallMemory.forgetAll()
 
   def __delattr__(cls, name: str) -> None:
+    """
+    As '__setattr__', for a deletion and '__class_delattr__'.
+    """
     if cls.__class_delattr__ is METACALL:
-      return super().__delattr__(name)
-    return cls.__class_delattr__(name)
+      super().__delattr__(name)
+    else:
+      cls.__class_delattr__(name)
+    if name in _DECIDING_ISINSTANCE:
+      _CallMemory.forgetAll()
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  DOMAIN SPECIFIC  # # # # # # # # # # # # # # # # # # # # # # # # # # # #

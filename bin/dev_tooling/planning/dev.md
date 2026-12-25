@@ -88,8 +88,11 @@ under overloads, 'Let a signature name a class made later', added on
     making its 148 classes for QtWidgets takes 0.56 s, where `1.3.0-dev6`
     took 0.68 and `1.3.0-dev5` 0.55.
   - 2026-12-25 DEV. The item 'Optimize the making of a class' joined it,
-    at UNDERWAY under The speed of the core, on the author's word. In the
-    tree, not yet published.
+    at UNDERWAY under The speed of the core, on the author's word, and
+    after it 'Skip empty hook phases in the full read', 'Load the
+    packages a program does not use at first use', 'Optimize Dispatcher
+    calls on overloads' and 'Make a combination of flags when it is first
+    asked for'. In the tree, not yet published.
 
 ## Overloads
 

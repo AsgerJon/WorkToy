@@ -6,7 +6,8 @@ top of stock Python. It targets Python 3.7 through 3.15.
 The package is layered: each package depends only on the packages listed
 before it, and the import order below is the canonical dependency order.
 Code added to a package should import only from earlier packages in this
-chain.
+chain. 'import worktoy' loads them all but 'lorem_ipsum' and 'work_test',
+which are loaded when a program first uses them.
 
 - utilities: Leaf-level helpers with no other 'worktoy' dependencies,
   such as 'maybe', 'textFmt', 'unpack', 'typeCast', and the
@@ -50,16 +51,23 @@ from __future__ import annotations
 
 __version__ = '1.3.0-dev7'
 
+from importlib import import_module
+from typing import TYPE_CHECKING
+
 from . import utilities
 from . import waitaminute
 from . import core
 from . import dispatch
 from . import desc
 from . import mcls
-from . import lorem_ipsum
 from . import keenum
 from . import ezdata
-from . import work_test
+
+if TYPE_CHECKING:  # pragma: no cover, no mutate
+  from typing import Any
+
+  from . import lorem_ipsum
+  from . import work_test
 
 __all__ = [
   'utilities',
@@ -73,3 +81,52 @@ __all__ = [
   'ezdata',
   'work_test',
 ]
+
+#  Loaded at first use, see '__getattr__'.
+_LATE_PACKAGES: tuple = ('lorem_ipsum', 'work_test')
+
+
+def __getattr__(name: str) -> Any:
+  """
+  Every program using worktoy imports it, and few of them write
+  placeholder text or test themselves with it. 'lorem_ipsum' and
+  'work_test', which loads 'unittest', must cost such a program nothing,
+  and 'worktoy.work_test' must still be there after 'import worktoy'.
+
+  Implementation
+  --------------
+
+  Python calls this function for a name the package does not hold. One of
+  the two packages is imported, which places it in the package, so the
+  function is asked for each once.
+
+  Parameters
+  ----------
+
+  name : str
+    The missing name.
+
+  Returns
+  -------
+
+  Any
+    The package.
+
+  Raises
+  ------
+
+  AttributeError
+    'name' is neither of the two, in the words of Python.
+  """
+  if name in _LATE_PACKAGES:
+    return import_module('%s.%s' % (__name__, name))
+  infoSpec = """module '%s' has no attribute '%s'"""
+  raise AttributeError(infoSpec % (__name__, name))
+
+
+def __dir__() -> list[str]:
+  """
+  'dir(worktoy)', and with it the completion of an editor, must list the
+  two late packages before they are loaded.
+  """
+  return sorted({*globals(), *_LATE_PACKAGES})

@@ -509,7 +509,17 @@ class BaseDescriptor(Object, Generic[T]):
   def _bindCallback(self, instance: Any, owner: type, key: str) -> Any:
     """
     A 'Field' calls the accessor at a name with exactly its arguments,
-    bound as Python binds 'instance.name'.
+    bound as Python binds 'instance.name'. It must be the one the class
+    holds, whatever the instance keeps under the name.
+
+    Implementation
+    --------------
+
+    'object.__getattribute__' finds and binds what the class holds in one
+    step, past any attribute hook of the class. It would prefer an entry
+    of the instance, so where there is one, where the instance has no
+    dictionary, where the class lacks the name or where 'owner' is not the
+    class of the instance, '_findRawCallback' and '_bindRaw' do it.
 
     Parameters
     ----------
@@ -529,6 +539,15 @@ class BaseDescriptor(Object, Generic[T]):
     Any
       The bound callable.
     """
+    if owner is type(instance):
+      try:
+        if key not in object.__getattribute__(instance, '__dict__'):
+          return object.__getattribute__(instance, key)
+      except AttributeError:
+        #  This branch is reached by the following:
+        #  - The class of the instance has '__slots__' and no '__dict__'
+        #  - No class along the resolution order holds the name
+        pass
     raw = self._findRawCallback(owner, key)
     return self._bindRaw(raw, instance, owner)
 
@@ -617,6 +636,38 @@ class BaseDescriptor(Object, Generic[T]):
       wrapped = func if isinstance(func, abstract) else flexCall(func)
       wrappers[func] = wrapped
       return wrapped
+
+  def _watchesReads(self, ) -> bool:
+    """
+    The read hooks of a 'BaseDescriptor' call the registered callbacks and
+    do nothing without one. Callbacks may be registered after reads were
+    made, so they are looked at anew on every read.
+
+    Returns
+    -------
+
+    bool
+      Whether a read callback is registered, or a subclass writes
+      'hookPreGet' or 'hookOnGet'.
+    """
+    if self.__pre_get_keys__ or self.__on_get_keys__:
+      return True
+    cls = type(self)
+    if cls.hookPreGet is not BaseDescriptor.hookPreGet:
+      return True
+    return False if cls.hookOnGet is BaseDescriptor.hookOnGet else True
+
+  def _watchesWrites(self, ) -> bool:
+    """
+    As '_watchesReads', for the write callbacks, 'hookPreSet' and
+    'hookOnSet'.
+    """
+    if self.__pre_set_keys__ or self.__on_set_keys__:
+      return True
+    cls = type(self)
+    if cls.hookPreSet is not BaseDescriptor.hookPreSet:
+      return True
+    return False if cls.hookOnSet is BaseDescriptor.hookOnSet else True
 
   def hookPreGet(self, instance: Any, **kwargs) -> None:
     for key in self._getPreGetKeys():

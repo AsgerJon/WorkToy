@@ -2309,12 +2309,12 @@ True
 declares a flag, since what is written in its place is not promised
 yet.
 
-A flags class holds every combination of its flags as a member, built
-as the class is created: 2 ** N members for N flags, `NULL` the one with
-none. That costs memory and time at the class statement: the
-`KeeFlags` docstring measured 16 flags at about
-a third of a second on one machine, and the cost quadruples for every
-two flags added.
+A flags class holds every combination of its flags as a member: 2 ** N
+members for N flags, `NULL` the one with none. Its flags and its first
+eight combinations are built as the class is created, which are all of a
+class of up to three flags, and any other when it is first asked for.
+Going through every member, as iterating the class does, builds them all,
+which takes about a second for 16 flags and doubles with every flag added.
 
 - A member's `index` is its bit mask, which is also its position among
   the members. Flag `i` is bit `i` in the order declared; bits cannot be
@@ -2330,7 +2330,8 @@ two flags added.
   is `NULL`.
 - `|`, `&`, `^` and `~` give members; `NULL` is false, every other
   member true.
-- A subclass overrides `_getValue` to give members values of its own.
+- A subclass overrides `_getValue` to give members values of its own. It
+  runs once for each member, as the member is built.
   What `value` is without that is not promised.
 - `~` of `NULL` is not promised.
 

@@ -45,20 +45,22 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
   Cost (read before declaring a large enum)
   -----------------------------------------
 
-  A flags class with N flags holds 2 ** N members and builds those no
-  other class built for the same flags, each with its name, the names of
-  its flags and its hash worked out once. Measured on one desktop
-  machine under Python 3.15, the class statement of a class of fresh
-  flags took:
+  A flags class with N flags holds 2 ** N members. It makes its flags and
+  its first eight members with the class statement, in about a
+  millisecond for up to 16 flags, measured on one desktop machine under
+  Python 3.15. Any other member is made when it is first asked for, in
+  some 10 microseconds, and every lookup after is one step whatever N is:
+  by mask, by name in any case and order, by value and through the
+  operators.
 
-      N =  8   -> 256 members         about a millisecond
-      N = 12   -> 4096 members        about 15 milliseconds
-      N = 16   -> 65,536 members      about 0.3 seconds, and 72 MB
+  Going through every member makes them all: iterating the class, reading
+  its 'memberList' or 'memberDict', and a lookup by value where a class
+  writes '_getValue'. That takes time and memory twice as much for each
+  flag added:
 
-  The cost is paid once, at import, and grows four times for every two
-  flags added. Every lookup is one step whatever N is: by mask, by name
-  in any case and order, by value when every value hashes, and through
-  the operators.
+      N =  8   -> 256 members         about 2 milliseconds
+      N = 12   -> 4096 members        about 70 milliseconds
+      N = 16   -> 65,536 members      about a second, and 133 MB
 
   Members shared along the lineage
   --------------------------------
@@ -67,7 +69,7 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
   bases, and its own after them. One member stands for each set of flags
   in the whole process, so a class holds the very members of its bases,
   'Extended.READ is Permission.READ', and a combination of flags of two
-  bases is built by the first class combining them and bound by every
+  bases belongs to the first class combining them and is held by every
   later one. A member belongs to the class that built it: its 'flags'
   are those of that class, its 'lows' the flags of that class that are
   low in it, and its value comes from the '_getValue' of that class.
@@ -86,8 +88,8 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
   - 'value': the value of a flag declared with a 'Kee' is that of the
     'Kee', so 'Kee[str]()' gives the name; every other member is valued
     by its name. A subclass reimplements '_getValue' to give the members
-    it builds other values; it is read once per member, after the class
-    has its flags. 'valueType' is the type of the value of the first
+    it builds other values; it is read once per member, as the member is
+    made. 'valueType' is the type of the value of the first
     flag of the class, and no combination may contain a member whose
     value is not an instance of it: every flag of a class shares the
     type, while the value of a combination is free, and 'NULL' is
@@ -121,8 +123,6 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
 
   #  Class Variables (type hints)
-  __member_list__: list[Self]
-  __member_dict__: dict[frozenset[str], Self]
   __flag_order__: tuple[Self, ...]
 
   #  Private Variables
@@ -151,7 +151,9 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
     as the 'Kee' is, so 'Kee[str]()' gives the name, and every other
     member is valued by its name. A subclass reimplements this method to
     give the members it builds any other object; it is read once per
-    member, after the class has its flags. Several members may share one
+    member, as the member is made: with the class for its flags and its
+    first eight combinations, and when it is first asked for for any
+    other. Several members may share one
     value, in which case the lowest-indexed member answers for it.
     """
     if isinstance(self.kee, Kee):
@@ -178,7 +180,15 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
     return self.__member_index__
 
   def _getOwners(self) -> tuple[type, ...]:
-    return (*self.__member_owners__,)
+    """
+    The owners of a member are the flags classes holding it, in the order
+    they were made. A class holds a combination when it has all its flags,
+    whether anyone asked it for the combination or not, and 'NULL', which
+    has none, belongs to every flags class.
+    """
+    if not self.__member_flags__:
+      return (*self.__member_owners__,)
+    return (*KeeFlagsMeta._ownersOf(self.__member_flags__),)
 
   flags = property(_getFlagsFromType)
   lows = property(_getLows)
@@ -255,7 +265,7 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
     The text names the one class holding the member, or the root once
     several do. It is no promise.
     """
-    owners = self.__member_owners__
+    owners = self._getOwners()
     if len(owners) == 1:
       return '<%s>.%s' % (owners[0].__name__, self.name)
     root = type(type(self)).__kee_class__
@@ -277,7 +287,7 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
       return NotImplemented
     mine = frozenset(self.__member_flags__)
     theirs = frozenset(other.__member_flags__)
-    return KeeFlagsMeta._findCombination(merge(mine, theirs))
+    return KeeFlagsMeta._combinationOf(merge(mine, theirs))
 
   def __or__(self, other: Any) -> Any:
     return self._combine(other, frozenset.union)
@@ -303,7 +313,7 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
       info = """'NULL' combines no flags, and there is no universal
       combination for it to invert to."""
       raise ZeroDivisionError(textFmt(info))
-    return KeeFlagsMeta._findCombination(frozenset(self.lows))
+    return KeeFlagsMeta._combinationOf(frozenset(self.lows))
 
   def __int__(self) -> int:
     """
@@ -361,8 +371,8 @@ class KeeFlags(metaclass=KeeFlagsMeta, _root=True):
 
   def _addOwner(self, cls: type) -> None:
     """
-    The metaclass records each flags class holding the member as it binds
-    it. The list is changed in place, which the frozen member allows,
-    since nothing is assigned.
+    The metaclass records each flags class on each of its flags and on
+    'NULL', as it is made. The list is changed in place, which the frozen
+    member allows, since nothing is assigned.
     """
     self.__member_owners__.append(cls)

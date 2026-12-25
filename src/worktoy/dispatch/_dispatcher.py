@@ -13,12 +13,14 @@ from types import MethodType
 from typing import TYPE_CHECKING
 
 from ..core import Object
+from ..core.sentinels import ARGS
 from ..utilities import maybe, typeCast, textFmt, bipartiteMatching
 from ..waitaminute import TypeException, MissingVariable
 from ..waitaminute.desc import ReadOnlyError, ProtectedError, WriteOnceError
 from ..waitaminute.dispatch import DispatchException, DuplicateSignature
 from ..waitaminute.dispatch import TypeCastException
 from . import TypeSig, PermuterMethod, CallMeMaybe
+from ._call_memory import _CallMemory
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
   from typing import Any, Callable, Never, TypeAlias, Optional, Self
@@ -344,6 +346,8 @@ class Dispatcher(Object):
   __field_owner__ = None
   __finalizer_func__ = None
   __compiled_func__ = None
+  #  The '_CallMemory' of the compiled function
+  __call_memory__ = None
   #  'classmethod', 'staticmethod', or 'None' for an instance method.
   __method_kind__ = None
   #  The '_dropReceiver' wrapper of each function, for a staticmethod.
@@ -711,6 +715,13 @@ class Dispatcher(Object):
     dispatcher = self
     fieldName = self._getFieldName()
     owner = self._getFieldOwner()
+    #  The exact signatures no nearer class can take a call from
+    exact = {
+      types: func for types, (distance, func) in exactEntries.items()
+      if distance <= nearest
+    }
+    memory = _CallMemory(exact, self._getDeclaredTypes())
+    known = memory.known
 
     def exactVariadic(argTypes: tuple) -> Optional[tuple[int, Method]]:
       """The distance and the function of the variadic signature accepting
@@ -767,9 +778,10 @@ class Dispatcher(Object):
         if before is not None and distance >= before:
           return None
         for sig, func in concretes:
-          if len(args) != len(sig):
+          types = sig.getRawTypes()
+          if len(args) != len(types):
             continue
-          for arg, type_ in zip(args, sig):
+          for arg, type_ in zip(args, types):
             if not isinstance(arg, type_):
               break
           else:
@@ -808,10 +820,11 @@ class Dispatcher(Object):
       registration order, the variadic ones most recent first. None when
       none accepts the call."""
       for sig, func in castFuncs:
-        if len(args) != len(sig):
+        types = sig.getRawTypes()
+        if len(args) != len(types):
           continue
         castArgs = []
-        for arg, type_ in zip(args, sig):
+        for arg, type_ in zip(args, types):
           if isinstance(arg, type_):
             castArgs.append(arg)
             continue
@@ -859,20 +872,12 @@ class Dispatcher(Object):
           return func, castArgs
       return None
 
-    def dispatch(*args, **kwargs) -> Any:
-      #  The instance is taken from 'args' by position rather than named
-      #  as a parameter, so a keyword of the caller named 'instance' goes
-      #  through to the function the call selects.
-      if not args:
-        infoSpec = """%s.%s() missing 1 required positional argument:
-        'self'"""
-        raise TypeError(textFmt(infoSpec % (owner.__name__, fieldName)))
-      instance, args = args[0], args[1:]
-      #  The exception of the call itself, for the finalizer to chain
-      #  from. 'sys.exc_info' would also report an exception the caller
-      #  is handling, when the call raised nothing.
-      raised = None
-      try:
+    def search(args: tuple, kwargs: dict) -> tuple:
+      """The function taking the call of 'args', and the arguments in the
+      order it takes them, or else the fallback. Raises 'DispatchException'
+      where there is none. What the classes of the arguments alone decide
+      is noted in 'memory'."""
+      if not memory.isMissed(args):
         argTypes = (*map(type, args),)
         try:
           hit = exactEntries.get(argTypes, None)
@@ -884,47 +889,61 @@ class Dispatcher(Object):
           #  An argument whose class cannot be hashed misses the exact-type
           #  lookups and goes on to the 'isinstance' passes.
           hit = None
-        #  FASTEST, unless a nearer class accepts the call through
+        #  FASTER, unless a nearer class accepts the call through
         #  'isinstance': the match of the nearer class wins either way.
-        if hit is not None:
+        if hit is None:
+          found = matchInstances(args, None)
+        else:
           distance, func, callArgs = hit
+          found = func, callArgs
           if distance > nearest:
-            nearer = matchInstances(args, distance)
-            if nearer is not None:
-              func, callArgs = nearer
-          return func(instance, *callArgs, **kwargs)
-        #  FAST, nearest class first
-        found = matchInstances(args, None)
+            found = matchInstances(args, distance) or found
         if found is not None:
           func, callArgs = found
-          return func(instance, *callArgs, **kwargs)
-        #  SLOW, numbers widened only
-        found = matchCasts(args, _castWidening)
+          if callArgs is args:
+            #  A flexible declaration takes them in an order that is worked
+            #  out from each call, and is not noted.
+            memory.noteHit(args, func)
+          return func, callArgs
+        memory.noteMiss(args)
+      #  SLOW, numbers widened only, and then SLOWER, every cast 'typeCast'
+      #  allows
+      for cast in (_castWidening, typeCast):
+        found = matchCasts(args, cast)
         if found is not None:
-          func, callArgs = found
-          return func(instance, *callArgs, **kwargs)
-        #  SLOWER, every cast 'typeCast' allows
-        found = matchCasts(args, typeCast)
-        if found is not None:
-          func, callArgs = found
-          return func(instance, *callArgs, **kwargs)
-        #  FALLBACK
-        if callable(fallback):
-          return fallback(instance, *args, **kwargs)
-        raise DispatchException(dispatcher, args, kwargs)
-      except BaseException as callException:
-        raised = callException
-        raise
-      finally:
-        if callable(finalizer):
-          try:
-            finalizer(instance, *args, **kwargs)
-          except Exception as finalException:
-            if raised is None:
-              raise finalException
-            raise finalException from raised
+          return found
+      #  FALLBACK
+      if callable(fallback):
+        return fallback, args
+      raise DispatchException(dispatcher, args, kwargs)
 
+    def dispatch(*args, **kwargs) -> Any:
+      #  The instance is taken from 'args' by position rather than named
+      #  as a parameter, so a keyword of the caller named 'instance' goes
+      #  through to the function the call selects. The key is written out
+      #  for one and for two arguments, as '_CallMemory.keyOf' makes it,
+      #  since every overloaded call comes here.
+      count = len(args)
+      if count == 2:
+        func = known.get(id(type(args[1])))
+      elif count == 3:
+        func = known.get((id(type(args[1])), id(type(args[2]))))
+      elif count:
+        func = known.get(memory.keyOf((*map(type, args[1:]),)))
+      else:
+        infoSpec = """%s.%s() missing 1 required positional argument:
+        'self'"""
+        raise TypeError(textFmt(infoSpec % (owner.__name__, fieldName)))
+      if func is not None:
+        #  FASTEST
+        return func(*args, **kwargs)
+      func, callArgs = search(args[1:], kwargs)
+      return func(args[0], *callArgs, **kwargs)
+
+    if callable(finalizer):
+      dispatch = self._finalized(dispatch, finalizer)
     ownerName = owner.__name__
+    self.__call_memory__ = memory
     dispatch.__name__ = fieldName
     dispatch.__qualname__ = '%s.%s' % (ownerName, fieldName)
     dispatch.__module__ = owner.__module__
@@ -936,6 +955,60 @@ class Dispatcher(Object):
     else:
       dispatch.__doc__ = documented.__doc__
     self.__compiled_func__ = dispatch
+
+  @staticmethod
+  def _finalized(dispatch: Method, finalizer: Method) -> Method:
+    """
+    The finalizer must run after every call that has a receiver, whichever
+    function took it and whether or not it raised, and an exception it
+    raises must be chained from that of the call.
+
+    Parameters
+    ----------
+
+    dispatch : Method
+      The dispatch function.
+
+    finalizer : Method
+      The finalizer, receiving the arguments of the call.
+
+    Returns
+    -------
+
+    Method
+      The dispatch function with the finalizer after it.
+    """
+
+    def finalized(*args, **kwargs) -> Any:
+      if not args:
+        return dispatch()
+      #  The exception of the call itself, for the finalizer to chain
+      #  from. 'sys.exc_info' would also report an exception the caller
+      #  is handling, when the call raised nothing.
+      raised = None
+      try:
+        return dispatch(*args, **kwargs)
+      except BaseException as callException:
+        raised = callException
+        raise
+      finally:
+        try:
+          finalizer(*args, **kwargs)
+        except Exception as finalException:
+          if raised is None:
+            raise finalException
+          raise finalException from raised
+
+    return finalized
+
+  def _getDeclaredTypes(self) -> tuple:
+    out = []
+    for sig in self._getDeclaredSigs():
+      for entry in sig.getRawTypes():
+        if isinstance(entry, ARGS):
+          entry = entry.__inner_type__
+        out.append(entry)
+    return (*out,)
 
   def _getDocumentedFunction(self) -> Optional[Method]:
     """
@@ -1465,17 +1538,20 @@ class Dispatcher(Object):
     MissingVariable
       No class body placed the dispatcher.
     """
-    if owner is None:
-      owner = type(instance)
+    compiled = self.__compiled_func__
+    if compiled is None:
+      compiled = self._getCachedFunction()
     if self.__method_kind__ is not None:
-      return MethodType(self._getCachedFunction(), owner)
+      if owner is None:
+        owner = type(instance)
+      return MethodType(compiled, owner)
     if instance is not None:
-      return MethodType(self._getCachedFunction(), instance)
+      return MethodType(compiled, instance)
     onClass = self.__class_dispatcher__
     if onClass is None:
       #  This branch is reached by the following:
       #  - Every function at the name is a bound method
-      return self._getCachedFunction()
+      return compiled
     #  The rest of the method is reached by the following:
     #  - The name holds bound methods beside classmethods or staticmethods
     return onClass.__get__(None, owner)

@@ -6,7 +6,6 @@ is the record of that declaration.
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
-import dis
 from types import FunctionType
 from typing import TYPE_CHECKING
 
@@ -133,6 +132,9 @@ class abstract:  # NOQA
     bool
       Whether the body of the function is blank.
     """
+    #  Local import: 'dis' is slow to load, and only a class declaring
+    #  abstract methods comes here.
+    import dis
     for step in dis.get_instructions(func):
       if step.opname in _SKIPPED_STEPS:
         continue
