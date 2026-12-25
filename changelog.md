@@ -199,16 +199,19 @@ base now, as Python inherits a method:
     Quiet.draw is Canvas.draw   # True, as in plain Python
 
 A class with three plain methods, based on one with two overloaded
-names, is made in about 0.2 milliseconds where it took about 0.5 in
+names, is made in about 0.15 milliseconds where it took about 0.36 in
 1.2.3, measured on Python 3.15. A class still gets a dispatcher of its
 own where its body declares something at the name, where two bases that
 are not built on each other overload it, at `__eq__` and `__hash__`, and
 where a namespace class gathers the overloads its own way, as by
 reimplementing `collectFallback`.
 
-The hooks of a namespace class are gathered once for each class
-statement, and no longer for each line of its body. A hook added with
-`addHook` while a body runs serves the class statements after it.
+Making a class costs less in other ways too. The hooks of a namespace
+class are gathered once for each class statement, and no longer for each
+line of its body, so a hook added with `addHook` while a body runs serves
+the class statements after it. A hook runs only in the phases it
+reimplements, in the same order as before, and still finds the namespace
+at `self.space`.
 
 ### New names
 

@@ -83,7 +83,13 @@ under overloads, 'Let a signature name a class made later', added on
     author's word, and 'Gather the hooks of a namespace once for each
     class statement' after it. In the tree, not yet published.
   - 2026-12-25 DEV. `1.3.0-dev7` was published by `minor-dev` with the
-    three changes above, and checked from PyPI as `1.3.0-dev6` was.
+    three changes above, and checked from PyPI as `1.3.0-dev6` was. The
+    cutienator session ran its suite against it and found nothing broken:
+    making its 148 classes for QtWidgets takes 0.56 s, where `1.3.0-dev6`
+    took 0.68 and `1.3.0-dev5` 0.55.
+  - 2026-12-25 DEV. The item 'Optimize the making of a class' joined it,
+    at UNDERWAY under The speed of the core, on the author's word. In the
+    tree, not yet published.
 
 ## Overloads
 

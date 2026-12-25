@@ -9,7 +9,7 @@ from __future__ import annotations
 from worktoy.mcls import AbstractNamespace, BaseSpace
 from worktoy.mcls.space_hooks import ReservedNamespaceHook, NamespaceHook
 from worktoy.mcls.space_hooks import LoadSpaceHook, LateClassGuard
-from worktoy.mcls.space_hooks import LateClassHook
+from worktoy.mcls.space_hooks import LateClassHook, AbstractSpaceHook
 from worktoy.waitaminute.meta import DuplicateHook
 from . import MclsTest, LoggingHook, LoggedSpace, ClaimedSpace, LoggedMeta
 
@@ -153,6 +153,101 @@ class TestAbstractNamespaceHooks(MclsTest):
     self.assertEqual(asked, [Space])
     self.assertIs([*second.getHooks()][-1], late)
     self.assertNotIn(late, [*first.getHooks()])
+
+  def test_only_hooks_taking_part_in_a_phase_run(self) -> None:
+    bound, ran = [], []
+
+    class Watched(AbstractSpaceHook):
+      """Notes each time a namespace binds it."""
+
+      def __get__(self, instance: object, owner: type, **kwargs) -> object:
+        if instance is not None:
+          bound.append(self.getFieldName())
+        return super().__get__(instance, owner, **kwargs)
+
+    class Reader(Watched):
+      def getItemPhase(self, key: str, value: object) -> None:
+        ran.append((self.getFieldName(), key, self.space.getClassName()))
+
+    class Space(AbstractNamespace):
+      idle = Watched()
+      first = Reader()
+      second = Reader()
+
+    self.assertIsInstance(Space.idle, Watched)
+    space = Space(LoggedMeta, 'A', ())
+    space['name'] = 1
+    self.assertEqual(space['name'], 1)
+    self.assertEqual(bound, ['first', 'second'])
+    self.assertEqual(ran, [('first', 'name', 'A'), ('second', 'name', 'A')])
+    del bound[:]
+    names = [hook.getFieldName() for hook in space.getHooks()]
+    self.assertEqual(names[-3:], ['idle', 'first', 'second'])
+    self.assertEqual(bound, ['idle', 'first', 'second'])
+
+  def test_phase_of_the_hook_object_itself(self) -> None:
+    ran = []
+
+    class Space(AbstractNamespace):
+      idle = AbstractSpaceHook()
+      given = AbstractSpaceHook()
+
+    def phase(key: str, value: object, old: object = None) -> bool:
+      ran.append(key)
+      return False
+
+    object.__setattr__(Space.given, 'setItemPhase', phase)
+    space = Space(LoggedMeta, 'A', ())
+    space['name'] = 1
+    self.assertEqual(ran, ['name'])
+
+  def test_every_phase_in_the_order_given(self) -> None:
+    ran = []
+
+    class Every(AbstractSpaceHook):
+      """Takes part in every phase and claims nothing."""
+
+      def _note(self, phase: str) -> None:
+        ran.append((phase, self.getFieldName(), self.space.getClassName()))
+
+      def preparePhase(self, space: AbstractNamespace) -> None:
+        self._note('prepare')
+
+      def setItemPhase(self, key, val, old=None) -> bool:
+        self._note('set')
+        return False
+
+      def getItemPhase(self, key, value) -> None:
+        self._note('get')
+
+      def delItemPhase(self, key, val=None) -> bool:
+        self._note('del')
+        return False
+
+      def preCompilePhase(self, compiledSpace: dict) -> dict:
+        self._note('pre')
+        return compiledSpace
+
+      def postCompilePhase(self, compiledSpace: dict) -> dict:
+        self._note('post')
+        return compiledSpace
+
+    class Space(AbstractNamespace):
+      one = Every()
+      two = Every()
+
+      @classmethod
+      def classGetHooks(cls) -> list:
+        return super().classGetHooks()[::-1]
+
+    space = Space(LoggedMeta, 'A', ())
+    space['name'] = 1
+    self.assertEqual(space['name'], 1)
+    del space['name']
+    space.compile()
+    phases = ('prepare', 'set', 'get', 'del', 'pre', 'post')
+    expected = [(p, n, 'A') for p in phases for n in ('two', 'one')]
+    self.assertEqual(ran, expected)
 
   def test_hooks_bound_anew_past_a_nested_body(self) -> None:
     outer = ClaimedSpace(LoggedMeta, 'Outer', ())

@@ -357,9 +357,10 @@ class TypeSig:
   def __eq__(self, other: object) -> bool:
     if not isinstance(other, type(self)):
       return NotImplemented
-    if len(self) != len(other):
+    mine, theirs = self.getRawTypes(), other.getRawTypes()
+    if len(mine) != len(theirs):
       return False
-    for this, that in zip(self, other):
+    for this, that in zip(mine, theirs):
       if this is that:
         continue
       if isinstance(this, ARGS) and this == that:

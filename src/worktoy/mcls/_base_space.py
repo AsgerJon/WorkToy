@@ -129,6 +129,8 @@ class BaseSpace(AbstractNamespace):
   __claimed_overloads__: Optional[tuple[Claim, ...]] = None
   __method_kinds__: Optional[dict[str, tuple]] = None
   __function_kinds__: Optional[dict[str, list]] = None
+  #  The answers of '_getInheritedSpaces' while a class is compiled
+  __inherited_spaces__: Optional[dict[str, list]] = None
 
   #  Public Variables
   lateClassGuard = LateClassGuard()
@@ -336,8 +338,10 @@ class BaseSpace(AbstractNamespace):
       self.getFallbacks(),
       self.getFinalizers(),
     )
-    present = any(name in registry for registry in registries)
-    return True if present else False
+    for registry in registries:
+      if name in registry:
+        return True
+    return False
 
   @staticmethod
   def _definesPlainly(cls: type, name: str) -> bool:
@@ -472,7 +476,58 @@ class BaseSpace(AbstractNamespace):
         return False
     return True
 
+  def _keepInheritedSpaces(self, ) -> None:
+    """
+    As a class is compiled, everything gathered at an overloaded name asks
+    for the namespaces the class inherits from there, the signatures, the
+    kinds, the fallbacks and the finalizer each for themselves. The bases
+    do not change meanwhile, so the answer must be worked out once. Once
+    the class is made a base may change, and the answer must be worked out
+    anew.
+
+    Implementation
+    --------------
+
+    '_getInheritedSpaces' keeps its answers from this call on, until
+    '_forgetInheritedSpaces' drops them. 'LoadSpaceHook' calls the two
+    around the building of the dispatchers.
+    """
+    self.__inherited_spaces__ = dict()
+
+  def _forgetInheritedSpaces(self, ) -> None:
+    self.__inherited_spaces__ = None
+
   def _getInheritedSpaces(self, name: str) -> list[BaseSpace]:
+    """
+    Whatever gathers the declarations of a name asks here which namespaces
+    the class inherits them from.
+
+    Implementation
+    --------------
+
+    '_findInheritedSpaces' works the answer out, and it is kept while the
+    class is compiled; see '_keepInheritedSpaces'.
+
+    Parameters
+    ----------
+
+    name : str
+      The name.
+
+    Returns
+    -------
+
+    list[BaseSpace]
+      Their namespaces, in resolution order.
+    """
+    kept = self.__inherited_spaces__
+    if kept is None:
+      return self._findInheritedSpaces(name)
+    if name not in kept:
+      kept[name] = self._findInheritedSpaces(name)
+    return kept[name]
+
+  def _findInheritedSpaces(self, name: str) -> list[BaseSpace]:
     """
     A class inherits the overloads of a name from its bases as Python's
     lookup would hand it their methods, each dispatcher counting as a

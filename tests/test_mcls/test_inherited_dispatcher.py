@@ -168,6 +168,71 @@ class TestInheritedDispatcher(MclsTest):
         self.assertEqual(cls().draw(b'q'), 'Other bytes')
         self.assertEqual(cls().draw(1)[0], 'Canvas int')
 
+  def test_bases_worked_out_once_for_each_name(self) -> None:
+    asked = []
+
+    class CountedSpace(BaseSpace):
+      def _hidesInherited(self, cls: type, name: str, kind: tuple) -> bool:
+        asked.append(name)
+        return BaseSpace._hidesInherited(self, cls, name, kind)
+
+    class CountedMeta(BaseMeta):
+      @classmethod
+      def __prepare__(mcls, name_: str, bases_: tuple, **kw) -> BaseSpace:
+        return CountedSpace(mcls, name_, bases_, **kw)
+
+    class Left(BaseObject):
+      @overload(int)
+      def shared(self, n: int) -> str:
+        return 'Left'
+
+      @overload(int)
+      def other(self, n: int) -> str:
+        return 'Left other'
+
+    class Right(BaseObject):
+      @overload(str)
+      def shared(self, text: str) -> str:
+        return 'Right'
+
+      @overload(str)
+      def other(self, text: str) -> str:
+        return 'Right other'
+
+    class Merged(Left, Right, metaclass=CountedMeta):
+      pass
+
+    compiled = sorted(asked)
+    del asked[:]
+    space = Merged.__namespace__
+    for name in ('shared', 'other'):
+      found = space._getInheritedSpaces(name)
+      self.assertEqual(found[:2],
+                       [Left.__namespace__, Right.__namespace__])
+    self.assertEqual(compiled, sorted(asked))
+    self.assertEqual(Merged().shared(1), 'Left')
+    self.assertEqual(Merged().shared('s'), 'Right')
+    self.assertEqual(Merged().other(1), 'Left other')
+    self.assertEqual(Merged().other('s'), 'Right other')
+
+  def test_bases_looked_at_anew_once_the_class_is_made(self) -> None:
+    class Base(BaseObject):
+      @overload(int)
+      def f(self, n: int) -> str:
+        return 'int'
+
+    class Sub(Base):
+      @overload(str)
+      def f(self, text: str) -> str:
+        return 'str'
+
+    space = Sub.__namespace__
+    self.assertEqual(Sub().f(1), 'int')
+    self.assertEqual(Sub().f('s'), 'str')
+    self.assertEqual(len(space.collectOverloads('f')), 2)
+    Base.f = 'plain'
+    self.assertEqual(len(space.collectOverloads('f')), 1)
+
   def test_every_name_has_its_turn(self) -> None:
     class Left(BaseObject):
       @overload(int)

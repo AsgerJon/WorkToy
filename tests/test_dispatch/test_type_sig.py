@@ -51,6 +51,40 @@ class TestTypeSig(DispatchTest):
     self.assertIs(TypeSig(int).__eq__((int,)), NotImplemented)
     self.assertFalse(TypeSig(int) == (int,))
 
+  def test_equality_never_asks_the_classes(self) -> None:
+    class YesMeta(type):
+      """Its classes answer every question of equality with 'True'."""
+
+      def __eq__(cls, other: object) -> bool:
+        return True
+
+      __hash__ = type.__hash__
+
+    class One(metaclass=YesMeta):
+      pass
+
+    class Two(metaclass=YesMeta):
+      pass
+
+    self.assertTrue(One == Two)
+    self.assertNotEqual(TypeSig(One), TypeSig(Two))
+    self.assertNotEqual(TypeSig(int, One), TypeSig(int, Two))
+    self.assertEqual(TypeSig(int, One), TypeSig(int, One))
+    self.assertNotIn(Two, TypeSig(int, One))
+    self.assertIn(One, TypeSig(int, One))
+    self.assertIs(TypeSig.starARGS(One)[0], One)
+    TypeSig.validateTypes(One)
+    for entry in (One, ARGS[One]):
+      with self.subTest(entry=str(entry)):
+        inner = entry.__inner_type__ if isinstance(entry, ARGS) else entry
+        placed = TypeSig(entry)
+        placed.swapTHIS(int)
+        copied = TypeSig(entry)(this=int, owner=str)
+        for sig in (placed, copied):
+          held = sig.getRawTypes()[0]
+          self.assertIs(type(held), type(entry))
+          self.assertIs(getattr(held, '__inner_type__', held), inner)
+
   def test_hash(self) -> None:
     self.assertEqual(hash(TypeSig(int, str)), hash((int, str)))
     self.assertEqual(len({TypeSig(int), TypeSig(int), TypeSig(str)}), 2)

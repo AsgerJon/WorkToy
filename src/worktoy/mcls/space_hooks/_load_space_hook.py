@@ -311,6 +311,7 @@ class LoadSpaceHook(AbstractSpaceHook):
       abstract class took its record; see '_requireHosts'.
     """
     self._requireHosts()
+    self.space._keepInheritedSpaces()
     for name in self.space.getOverloadNames():
       if dict.__contains__(self.space, name):
         continue
@@ -319,6 +320,7 @@ class LoadSpaceHook(AbstractSpaceHook):
       dispatcher = self._buildDispatcher(name)
       if dispatcher is not None:
         compiledSpace[name] = dispatcher
+    self.space._forgetInheritedSpaces()
     self._carryHash(compiledSpace)
     return compiledSpace
 

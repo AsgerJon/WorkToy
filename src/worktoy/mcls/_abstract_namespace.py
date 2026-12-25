@@ -5,16 +5,17 @@ AbstractNamespace is the base class for the custom namespace objects.
 #  Copyright (c) 2025-2026 Asger Jon Vistisen
 from __future__ import annotations
 
+from types import MethodType
 from typing import TYPE_CHECKING
 
 from ..utilities import maybe, textFmt, resolveMRO
 from ..waitaminute import TypeException
 from ..waitaminute.meta import HookException, DuplicateHook, ClaimedName
-from .space_hooks import NamespaceHook, ReservedNamespaceHook
+from .space_hooks import AbstractSpaceHook, NamespaceHook
+from .space_hooks import ReservedNamespaceHook
 
 if TYPE_CHECKING:  # pragma: no cover, no mutate
   from typing import Any, TypeAlias, Iterator, Self, Optional
-  from .space_hooks import AbstractSpaceHook
   from . import AbstractMetaclass as AMeta
 
   Base: TypeAlias = tuple[type, ...]
@@ -73,6 +74,7 @@ class AbstractNamespace(dict):
   __shadow_space__ = None
   __claimed_deletions__ = None
   __gathered_hooks__: Optional[Hooks] = None
+  __phase_hooks__: Optional[dict[str, Hooks]] = None
 
   #  Public Variables
   reservedNameHook = ReservedNamespaceHook()
@@ -136,6 +138,80 @@ class AbstractNamespace(dict):
   def getHookListName(cls, ) -> str:
     return cls.__owner_hooks_list_name__
 
+  def _getGatheredHooks(self, ) -> Hooks:
+    if self.__gathered_hooks__ is None:
+      self.__gathered_hooks__ = self.classGetHooks()
+    return self.__gathered_hooks__
+
+  @staticmethod
+  def _takesPart(hook: AbstractSpaceHook, phase: str) -> bool:
+    """
+    A hook takes part in a phase when it reimplements it, and the phase of
+    'AbstractSpaceHook' does nothing.
+
+    Implementation
+    --------------
+
+    The phase is read off the hook itself, so one set on the hook object
+    counts as well as one its class writes, and is compared with that of
+    'AbstractSpaceHook'.
+
+    Parameters
+    ----------
+
+    hook : AbstractSpaceHook
+      The hook.
+
+    phase : str
+      The name of the phase, as 'setItemPhase'.
+
+    Returns
+    -------
+
+    bool
+      Whether the hook reimplements the phase.
+    """
+    own = getattr(hook, phase)
+    if isinstance(own, MethodType):
+      own = own.__func__
+    return False if own is getattr(AbstractSpaceHook, phase) else True
+
+  def _getPhaseHooks(self, phase: str) -> Iterator[AbstractSpaceHook]:
+    """
+    Every name a class body binds or reads runs a phase, and most hooks
+    take part in one or two of the phases. A hook that does nothing in a
+    phase must cost nothing there, while those that take part must run in
+    the order of the hooks, each bound to this namespace.
+
+    Implementation
+    --------------
+
+    The hooks taking part in a phase are picked out at its first running,
+    as '_takesPart' tells them, and kept on the namespace. Each is bound
+    anew right before it runs, as 'getHooks' binds it.
+
+    Parameters
+    ----------
+
+    phase : str
+      The name of the phase, as 'setItemPhase'.
+
+    Yields
+    ------
+
+    AbstractSpaceHook
+      Each hook taking part, bound to this namespace, in the order they
+      run.
+    """
+    phases = maybe(self.__phase_hooks__, dict())
+    if phase not in phases:
+      hooks = self._getGatheredHooks()
+      phases[phase] = [h for h in hooks if self._takesPart(h, phase)]
+      self.__phase_hooks__ = phases
+    cls = type(self)
+    for hook in phases[phase]:
+      yield hook.__get__(self, cls, )
+
   def getHooks(self, ) -> Iterator[AbstractSpaceHook]:
     """
     Every line of a class body runs through the hooks, and gathering them
@@ -158,10 +234,8 @@ class AbstractNamespace(dict):
     AbstractSpaceHook
       Each hook, bound to this namespace, in the order they run.
     """
-    if self.__gathered_hooks__ is None:
-      self.__gathered_hooks__ = self.classGetHooks()
     cls = type(self)
-    for hook in self.__gathered_hooks__:
+    for hook in self._getGatheredHooks():
       out = hook.__get__(self, cls, )
       yield out
 
@@ -359,7 +433,7 @@ class AbstractNamespace(dict):
       #  would always raise 'AttributeError' first.
       if kwargs.get('_strictMRO', True):
         raise typeError
-    for hook in self.getHooks():
+    for hook in self._getPhaseHooks('preparePhase'):
       hook.preparePhase(self)
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -411,7 +485,7 @@ class AbstractNamespace(dict):
         val = shadow[key]
       else:
         val = missing = keyError
-    for hook in self.getHooks():
+    for hook in self._getPhaseHooks('getItemPhase'):
       try:
         hook.getItemPhase(key, val)
       except Exception as exception:
@@ -448,7 +522,7 @@ class AbstractNamespace(dict):
       oldVal = dict.__getitem__(self, key)
     except KeyError:
       oldVal = None
-    for hook in self.getHooks():
+    for hook in self._getPhaseHooks('setItemPhase'):
       if hook.setItemPhase(key, val, oldVal):
         break  # Breaks out of the loop if handled by hook.
     else:  # If no 'break', the 'else' block is executed.
@@ -487,7 +561,7 @@ class AbstractNamespace(dict):
       val = dict.__getitem__(self, key)
     else:
       val = shadow[key]
-    for hook in self.getHooks():
+    for hook in self._getPhaseHooks('delItemPhase'):
       if hook.delItemPhase(key, val):
         return
     if self._isClaimed(key):
@@ -567,7 +641,7 @@ class AbstractNamespace(dict):
       namespace = dict()
     elif not isinstance(namespace, dict):
       raise TypeException('namespace', namespace, dict)
-    for hook in self.getHooks():
+    for hook in self._getPhaseHooks('preCompilePhase'):
       namespace = hook.preCompilePhase(namespace)
     return namespace
 
@@ -640,6 +714,6 @@ class AbstractNamespace(dict):
     dict
       The dictionary.
     """
-    for hook in self.getHooks():
+    for hook in self._getPhaseHooks('postCompilePhase'):
       namespace = hook.postCompilePhase(namespace)
     return namespace

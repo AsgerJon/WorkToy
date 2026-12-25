@@ -105,11 +105,31 @@ against 2106 where a default such as `0.` is built once for the box.
 
 ---
 
-### Work out the bases of an overloaded name once for each class
+### Make a combination of flags when it is first asked for
 
-As a class is compiled, the bases that have a say at an overloaded name
-are worked out eight times for each name. Kept instead, making the 148
-classes of a stand-in library took 0.33 s where it took 0.45 s.
+A class of `KeeFlags` makes all its combinations as it is made, so each
+flag more doubles the work: 16 flags take 876 ms. In a prototype that
+makes a combination when it is first asked for they take 1.4 ms, and 30
+flags about as much. All tests and promises hold for it unchanged. A
+`_getValue` of the builder's own would run at that moment, and no longer
+for every combination as the class is made.
+
+- Status: CONCEPTION
+- Level: micro
+- Scale: medium
+- Release: none
+- Next: the author rules on the moment `_getValue` runs
+- History:
+  - 2026-12-25 CONCEPTION. Found and prototyped in the second search of
+    that day; kept in `tmp/speed_2026_12_25/b`.
+
+---
+
+### Optimize calls of a flexible overload
+
+A call of a method declared with `overload.flex` of up to three classes
+takes 2.7 microseconds, against 1.2 in a prototype that puts the
+arguments back in order in one step.
 
 - Status: CONCEPTION
 - Level: micro
@@ -117,9 +137,8 @@ classes of a stand-in library took 0.33 s where it took 0.45 s.
 - Release: none
 - Next: the author's word on the prototype
 - History:
-  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
-    day; kept in `tmp/speed_2026_12_25`. The other half of the idea, the
-    hooks gathered once for each class statement, stands at DEV.
+  - 2026-12-25 CONCEPTION. Found and prototyped in the second search of
+    that day; kept in `tmp/speed_2026_12_25/b`.
 
 ---
 
