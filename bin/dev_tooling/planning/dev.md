@@ -92,8 +92,12 @@ under overloads, 'Let a signature name a class made later', added on
     after it 'Skip empty hook phases in the full read', 'Load the
     packages a program does not use at first use', 'Optimize Dispatcher
     calls on overloads', 'Make a combination of flags when it is first
-    asked for' and 'Optimize writes of a box'. In the tree, not yet
-    published.
+    asked for' and 'Optimize writes of a box'. The first went out in
+    `1.3.0-dev8`, the last in `1.3.0-dev10` and the others in
+    `1.3.0-dev9`, all published by `minor-dev` that day. `1.3.0-dev10` was
+    checked from PyPI: the hashes, the files against the tree, and all
+    tests and the manual against the wheel on every Python from 3.7 to
+    3.15.
 
 ## Overloads
 
@@ -273,3 +277,143 @@ while a body runs serves the next one.
   - 2026-12-25 UNDERWAY. Found in the same search, and built on the
     author's word for `1.3.0-dev7`, tests first.
   - 2026-12-25 DEV. Published in `1.3.0-dev7`.
+
+---
+
+### Optimize the making of a class
+
+A hook of a namespace runs only in the phases it takes part in, where
+every name a class body bound or read went through all of them. The bases
+that have a say at an overloaded name are worked out once as a class is
+compiled and not eight times, and two signatures are compared in one
+pass. A class with boxes, fields and overloads is made about a fifth
+faster, and the 148 classes of a stand-in library in 0.28 s where they
+took 0.45. Every hook runs in the order and with the namespace promised
+in `design`, which was the author's condition.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-25 UNDERWAY. Found in the first and the second search of that
+    day, and built on the author's word, tests first.
+  - 2026-12-25 DEV. Published in `1.3.0-dev8`.
+
+---
+
+### Skip empty hook phases in the full read
+
+Every read but that of a stored box with no read callback runs both
+read hook phases through the recursion guard, about 700 ns each, even
+when nothing is registered. A computed attribute always pays it. The
+plan is to skip a phase that has nothing to run, as the read of a box
+does since 1.2.0.
+
+- Status: DEV
+- Level: micro
+- Scale: medium
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-11-09 READY. One of two changes planned for the 1.2 line; the
+    other, the read of a stored box, went out in 1.2.0.
+  - 2026-12-25 READY. Prototyped with a shorter search for the accessor:
+    the read of a computed attribute took 1154 ns where it took 2951.
+  - 2026-12-25 UNDERWAY. Built on the author's word, tests first, for the
+    writes as well. Either of the two hooks of an access is enough for
+    both phases to run, so a hook reading its own attribute is refused as
+    before.
+  - 2026-12-25 DEV. Published in `1.3.0-dev9`.
+
+---
+
+### Load the packages a program does not use at first use
+
+`import worktoy` loads `work_test`, and with it `unittest`, and
+`lorem_ipsum` in every program. With both loaded at first use, and
+`inspect` and `dis` where they are called, it takes 59 ms where it takes
+106 on Python 3.15.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
+    day; kept in `tmp/speed_2026_12_25`.
+  - 2026-12-25 UNDERWAY. Built on the author's word, tests first.
+  - 2026-12-25 DEV. Published in `1.3.0-dev9`.
+
+---
+
+### Optimize Dispatcher calls on overloads
+
+30 ns for a plain method against 937 ns.
+
+- Status: DEV
+- Level: micro
+- Scale: unsized
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
+  - 2026-12-25 CONCEPTION. A prototype remembers the function a set of
+    argument classes led to: 881 ns became 419, and 3340 became 426 for
+    a subclass given to an inherited overload. It is kept with its
+    measurements in `tmp/speed_2026_12_25`.
+  - 2026-12-25 UNDERWAY. Built on the author's word, tests first. What a
+    worktoy class changes of its bases or its instance check is noticed,
+    and what was remembered is forgotten.
+  - 2026-12-25 DEV. Published in `1.3.0-dev9`.
+
+---
+
+### Make a combination of flags when it is first asked for
+
+A class of `KeeFlags` makes all its combinations as it is made, so each
+flag more doubles the work: 16 flags take 876 ms. In a prototype that
+makes a combination when it is first asked for they take 1.4 ms, and 30
+flags about as much. All tests and promises hold for it unchanged. A
+`_getValue` of the builder's own would run at that moment, and no longer
+for every combination as the class is made.
+
+- Status: DEV
+- Level: micro
+- Scale: medium
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-25 CONCEPTION. Found and prototyped in the second search of
+    that day; kept in `tmp/speed_2026_12_25/b`.
+  - 2026-12-25 UNDERWAY. The author ruled that a class makes its first
+    eight combinations with itself, so a class of up to three flags is as
+    it was and a value that cannot be had is mostly found at the class
+    statement. Built on his word, tests first.
+  - 2026-12-25 DEV. Published in `1.3.0-dev9`.
+
+---
+
+### Optimize writes of a box
+
+A write through an `AttriBox` with no callback takes 1759 ns, against
+227 in a prototype that stores the value at once, as a read has returned
+it since 1.2.0.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
+    day; kept in `tmp/speed_2026_12_25`.
+  - 2026-12-25 UNDERWAY. The reasons behind `AttriBox` were tested by
+    taking each out on a copy. The record of the access on a read and the
+    copy of a default each hold up promises and stay. A write that no code
+    of the builder watches needs no record, and stores at once now, built
+    on the author's word, tests first. The first read was part of this item
+    and is left as it is, on his word.
+  - 2026-12-25 DEV. Published in `1.3.0-dev10`.
