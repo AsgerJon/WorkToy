@@ -119,7 +119,7 @@ classes of a stand-in library took 0.33 s where it took 0.45 s.
 - History:
   - 2026-12-25 CONCEPTION. Prototyped and measured in the search of that
     day; kept in `tmp/speed_2026_12_25`. The other half of the idea, the
-    hooks gathered once for each class statement, stands at UNDERWAY.
+    hooks gathered once for each class statement, stands at DEV.
 
 ---
 
