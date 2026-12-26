@@ -156,6 +156,26 @@ class TestKeeBase(KeenumTest):
       type.__setattr__(WeekDay, '__allow_instantiation__', False)
     self.assertIs(WeekDay.__cast_as__('monday'), WeekDay.MONDAY)
 
+  def test_cast_while_members_are_made(self) -> None:
+    answers = []
+
+    class Rgb(KeeNum):
+      RED = Kee[int](1)
+      GREEN = Kee[int](2)
+
+      def __init__(self, member: Kee) -> None:
+        KeeNum.__init__(self, member)
+        answers.append(type(self).__cast_as__('red'))
+
+    class Warm(Rgb):
+      ORANGE = Kee[int](3)
+
+    self.assertEqual(len(answers), 3)
+    for answer in answers:
+      self.assertIs(answer, NotImplemented)
+    self.assertIs(Rgb.__cast_as__('red'), Rgb.RED)
+    self.assertIs(Warm.__cast_as__('red'), Rgb.RED)
+
   def test_box_leaves_a_member_untagged(self) -> None:
     class Local(KeeNum):
       A = Kee[int](1)

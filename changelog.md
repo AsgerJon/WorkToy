@@ -279,7 +279,7 @@ Measured on Python 3.15, against the last build before the change:
 | an instance of three defaults | 2.3 us | 1.3 us |
 | an `int` given to an overload declaring `float` | 2.0 us | 1.4 us |
 | an object of a class without an `__init__` | 1.2 us | 0.9 us |
-| `Color['GREEN']` of a `KeeNum` | 0.70 us | 0.36 us |
+| `Color['GREEN']` of a `KeeNum` | 0.76 us | 0.45 us |
 | 148 classes with many overloads | 284 ms | 218 ms |
 | `import worktoy` | 65 ms | 49 ms |
 

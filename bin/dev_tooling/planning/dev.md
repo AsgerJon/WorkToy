@@ -114,7 +114,13 @@ under overloads, 'Let a signature name a class made later', added on
     finalizer did so, and a class statement inside a function did as well.
     Both fixed on the author's word, tests first. `1.3.0-dev13` was
     published with it by `minor-dev` and checked from PyPI as
-    `1.3.0-dev12` was.
+    `1.3.0-dev12` was. The cutienator session ran its suite against it:
+    of 2415 files one failed because of it and was mended there, and a
+    start with seven classes of QtWidgets takes 0.40 s where it took 0.51
+    with `1.3.0-dev7`.
+  - 2026-12-26 DEV. `1.3.0-dev14` was published by `minor-dev` with
+    `LateNameConflict`, in the item under overloads, and checked from PyPI
+    as `1.3.0-dev13` was.
 
 ## Overloads
 
@@ -180,8 +186,8 @@ hooks more on `BaseSpace`.
     of the second and in the whole body, with `LateNameConflict`. The two
     may be one class or two, which only the class made later tells. The
     cutienator session found no class of its own that does so. Tests
-    first, swept, with the refusal and the manual in `design`. In the
-    tree, not yet published.
+    first, swept, with the refusal and the manual in `design`. Published
+    in `1.3.0-dev14`.
 
 ## Abstract classes
 
@@ -532,7 +538,9 @@ is, and the import takes 49 ms where it took 65.
 ### Find a member of an enumeration by its name in one step
 
 `Color['GREEN']` asked first whether the text is a member. It takes
-0.36 us where it took 0.70.
+0.45 us where it took 0.76. Where an enumeration, or a metaclass based
+on `KeeMeta`, writes `_resolveFromName` itself, that method is asked for
+every name, as in 1.2.3.
 
 - Status: DEV
 - Level: micro
@@ -543,6 +551,9 @@ is, and the import takes 49 ms where it took 65.
   - 2026-12-26 UNDERWAY. Found and prototyped in the third search, on
     2026-12-25, and built on the author's word, tests first.
   - 2026-12-26 DEV. Published in `1.3.0-dev12`.
+  - 2026-12-26 The first form passed over a `_resolveFromName` written
+    anew, as cutienator found. On the author's word it is asked again,
+    tests first; it goes out with the next dev build.
 
 ---
 

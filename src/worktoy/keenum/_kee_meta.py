@@ -121,6 +121,7 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
   __base_class__: Optional[KeeMeta] = None
   __allow_instantiation__: bool = False
   __custom_resolve__: Optional[bool] = None
+  __custom_names__: Optional[bool] = None
   __registered_members__: tuple[Any, ...] = ()
   __member_type__: Optional[type] = None
   __named_members__: Optional[dict[str, Any]] = None
@@ -361,6 +362,27 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
       raise TypeException('__class_resolve__', classResolve, Callable)
     type.__setattr__(cls, '__custom_resolve__', True)
 
+  def _settleNameLookup(cls) -> None:
+    """
+    Most identifiers are names, and the table of names answers them at
+    once. A metaclass based on this one, or an enumeration, may write
+    '_resolveFromName' anew, as one whose names differ only by case, and
+    its own lookup must then be asked for every name. The metaclass
+    records once, as the class is created, whether there is one, as
+    '_validateClassResolve' does for the class hook.
+
+    Implementation
+    --------------
+
+    What the class answers at '_resolveFromName' is a bound method of the
+    function of 'KeeMeta' where nobody wrote it anew. Anything else, a
+    'staticmethod' included, is a lookup of its own. One put on the class
+    after it is created is not noticed.
+    """
+    lookup = getattr(cls._resolveFromName, '__func__', None)
+    own = False if lookup is KeeMeta._resolveFromName else True
+    type.__setattr__(cls, '__custom_names__', own)
+
   space = property(_getSpace)
   base = property(_getBase)
   mroNum = property(_getMroNum)
@@ -540,6 +562,7 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
       cls._createMemberIds()
       cls._createValuedMembers()
       cls._validateClassResolve()
+      cls._settleNameLookup()
     except BaseException:
       _LateRegistry.withdraw(cls)
       raise
@@ -661,7 +684,8 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
 
     1. Identity: if 'identifier' is already a member, return it.
     2. Name resolution (case-insensitive) when 'identifier' is a
-       'str'.
+       'str', or by '_resolveFromName' where a metaclass or the class
+       writes one of its own.
     3. The class '__class_resolve__' hook, if present. Identity and
        name resolution above bypass it; it is consulted before index
        and value resolution.
@@ -696,11 +720,18 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
     given = type(identifier)
     if given is str:
       #  This branch is reached by the following:
-      #  - A plain text, as most identifiers are, which is no member and is
-      #    looked up here without a further call
-      named, key = cls.__named_members__, identifier.lower()
-      if key in named:
-        return named[key]
+      #  - A plain text, as most identifiers are, which is no member
+      if cls.__custom_names__:
+        resolved = cls._resolveFromName(identifier)
+        if resolved is not NotImplemented:
+          return resolved
+      else:
+        #  This branch is reached by the following:
+        #  - Nobody wrote a lookup anew, and the table is asked here
+        #    without a further call
+        named, key = cls.__named_members__, identifier.lower()
+        if key in named:
+          return named[key]
     elif given is not int:
       #  This branch is reached by the following:
       #  - A member, a value that is neither a plain text nor a plain
