@@ -68,6 +68,8 @@ of the author's clock.
 - Decided: a mistake in a class body fails at its line where it can be
   seen there. A method a project writes itself is always asked, a private
   one too. Long runs use one core. This logbook is kept.
+- Done: this logbook, filled in back to the first upload of 2023, and the
+  date of 1.0.0 put right in the changelog, 2026-06-14.
 - Open: faster `overload.flex` calls, building a dispatcher at its first
   use, a faster hash of a class, and a `Clause` copied from another
   leaving out a `stochWord` assigned to it. Each waits for the word of the

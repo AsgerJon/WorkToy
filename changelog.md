@@ -3158,7 +3158,7 @@ the `sentence` attribute is gone, and so are `BaseTest.stochWord` and
 packages alone, which a test pins by reading the import statements of
 every module in the package.
 
-## [1.0.0] - 2026 May 29
+## [1.0.0] - 2026 June 14
 
 First stable release. The public API is frozen for the 1.0 series.
 
