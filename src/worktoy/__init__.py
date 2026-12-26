@@ -49,7 +49,7 @@ and the enclosing class is left without the decoration.
 #  Copyright (c) 2025-2026 Asger Jon Vistisen
 from __future__ import annotations
 
-__version__ = '1.3.0-dev11'
+__version__ = '1.3.0-dev12'
 
 from importlib import import_module
 from typing import TYPE_CHECKING
