@@ -213,14 +213,15 @@ class TestLateClassInherited(MclsTest):
         outer = qualname_.rpartition('.')[0].rpartition('.')[2]
         return '%s.%s.%s' % (kwargs.get('package', 'none'), outer, name_)
 
-    class Node(BaseObject, metaclass=InheritMetaG):
-      @overload(InheritMetaG.WAIT['Qt.Outer.InheritG'])
-      def join(self, leaf: object) -> str:
-        return 'node'
-
+    class Root(BaseObject, metaclass=InheritMetaG):
       @overload(InheritMetaG.WAIT['InheritG'])
       def plain(self, leaf: object) -> str:
         """Takes a class no metaclass here makes."""
+
+    class Node(Root):
+      @overload(InheritMetaG.WAIT['Qt.Outer.InheritG'])
+      def join(self, leaf: object) -> str:
+        return 'node'
 
     class Outer:
       class InheritG(Node, Castable, package='Qt'):

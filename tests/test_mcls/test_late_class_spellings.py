@@ -30,8 +30,10 @@ def make(name: str, module: str) -> type:
 
 class TestLateClassSpellings(MclsTest):
   """
-  'WAIT['Node']' and 'WAIT['graph.Node']' are two placeholders, and only
-  the class made in the end tells that they name one class. Two functions
+  'WAIT['graph.Node']' and 'WAIT['_node.Node']' are two placeholders, and
+  only the class made in the end, in the file 'graph/_node.py', tells that
+  they name one class: neither name is the end of the other, or the class
+  body would be refused at once. Two functions
   of one body declared at the two are then two functions at one signature,
   which no body may declare, so the class is refused with
   'DuplicateSignature' as it is made, and nothing takes its place. Two
@@ -41,54 +43,55 @@ class TestLateClassSpellings(MclsTest):
   """
 
   def assertTwins(self, name: str, *decorators) -> None:
-    """Making 'shapes.<name>' is refused for a body declaring 'first' and
-    'second' under the two decorators."""
+    """Making 'name' in the file 'shapes/_late.py' is refused for a body
+    declaring 'first' and 'second' under the two decorators."""
     class Holder(BaseObject):
       take = decorators[0](first)
       take = decorators[1](second)
 
     with self.assertRaises(DuplicateSignature) as context:
-      make(name, 'shapes')
+      make(name, 'shapes._late')
     names = [getattr(func, '__name__') for func in
              (context.exception.existing, context.exception.duplicate)]
     self.assertEqual(sorted(names), ['first', 'second'])
     self.assertIn(name, str(context.exception.sig))
     self.assertIn(name, str(context.exception))
-    self.assertIn(name, BaseMeta.getWaiting())
-    self.assertIn('shapes.%s' % name, BaseMeta.getWaiting())
-    other = make(name, 'graph')
-    self.assertIs(BaseMeta.WAIT[name], other)
-    self.assertIn('shapes.%s' % name, BaseMeta.getWaiting())
-    self.assertEqual(Holder.getWaitingAt('take'), ('shapes.%s' % name,))
+    outer, inner = 'shapes.%s' % name, '_late.%s' % name
+    self.assertIn(outer, BaseMeta.getWaiting())
+    self.assertIn(inner, BaseMeta.getWaiting())
+    other = make(name, 'graph.shapes')
+    self.assertIs(BaseMeta.WAIT[outer], other)
+    self.assertIn(inner, BaseMeta.getWaiting())
+    self.assertEqual(Holder.getWaitingAt('take'), (inner,))
 
   def test_concrete(self) -> None:
-    short = BaseMeta.WAIT['SpellA']
-    long = BaseMeta.WAIT['shapes.SpellA']
-    self.assertTwins('SpellA', overload(short), overload(long))
+    outer = BaseMeta.WAIT['shapes.SpellA']
+    inner = BaseMeta.WAIT['_late.SpellA']
+    self.assertTwins('SpellA', overload(outer), overload(inner))
 
   def test_variadic(self) -> None:
-    short = BaseMeta.WAIT['SpellB']
-    long = BaseMeta.WAIT['shapes.SpellB']
+    outer = BaseMeta.WAIT['shapes.SpellB']
+    inner = BaseMeta.WAIT['_late.SpellB']
     self.assertTwins(
-        'SpellB', overload(int, ARGS[short]), overload(int, ARGS[long]),
+        'SpellB', overload(int, ARGS[outer]), overload(int, ARGS[inner]),
     )
 
   def test_flexible(self) -> None:
-    short = BaseMeta.WAIT['SpellC']
-    long = BaseMeta.WAIT['shapes.SpellC']
+    outer = BaseMeta.WAIT['shapes.SpellC']
+    inner = BaseMeta.WAIT['_late.SpellC']
     self.assertTwins(
         'SpellC',
-        overload.flex(short, int, str, float),
-        overload.flex(float, long, int, str),
+        overload.flex(outer, int, str, float),
+        overload.flex(float, inner, int, str),
     )
 
   def test_flexible_beside_concrete(self) -> None:
-    short = BaseMeta.WAIT['SpellD']
-    long = BaseMeta.WAIT['shapes.SpellD']
+    outer = BaseMeta.WAIT['shapes.SpellD']
+    inner = BaseMeta.WAIT['_late.SpellD']
     self.assertTwins(
         'SpellD',
-        overload.flex(short, int, str, float),
-        overload(float, long, int, str),
+        overload.flex(outer, int, str, float),
+        overload(float, inner, int, str),
     )
 
   def test_this_beside_its_own_name(self) -> None:
@@ -111,9 +114,9 @@ class TestLateClassSpellings(MclsTest):
   def test_made_during_the_body(self) -> None:
     with self.assertRaises(DuplicateSignature) as context:
       class Holder(BaseObject):
-        take = overload(BaseMeta.WAIT['SpellF'])(first)
-        take = overload(BaseMeta.WAIT['shapes.SpellF'])(second)
-        Made = make('SpellF', 'shapes')
+        take = overload(BaseMeta.WAIT['shapes.SpellF'])(first)
+        take = overload(BaseMeta.WAIT['_late.SpellF'])(second)
+        Made = make('SpellF', 'shapes._late')
     self.assertIs(context.exception.existing, first)
     self.assertIs(context.exception.duplicate, second)
     self.assertEqual(str(context.exception.sig), '<TypeSig: [SpellF]>')
@@ -154,31 +157,31 @@ class TestLateClassSpellings(MclsTest):
 
   def test_bound_and_static(self) -> None:
     class Holder(BaseObject):
-      take = overload(BaseMeta.WAIT['SpellH'])(first)
+      take = overload(BaseMeta.WAIT['shapes.SpellH'])(first)
       take = staticmethod(
-          overload(BaseMeta.WAIT['shapes.SpellH'])(second))
+          overload(BaseMeta.WAIT['_late.SpellH'])(second))
 
-    item = make('SpellH', 'shapes')()
+    item = make('SpellH', 'shapes._late')()
     self.assertEqual(Holder().take(item), 'first')
     self.assertEqual(Holder.take(item), 'second')
 
   def test_one_function(self) -> None:
     class Holder(BaseObject):
-      take = overload(BaseMeta.WAIT['SpellI'])(
-          overload(BaseMeta.WAIT['shapes.SpellI'])(first))
+      take = overload(BaseMeta.WAIT['shapes.SpellI'])(
+          overload(BaseMeta.WAIT['_late.SpellI'])(first))
 
     class Below(Holder):
       pass
 
-    item = make('SpellI', 'shapes')()
+    item = make('SpellI', 'shapes._late')()
     self.assertEqual(Holder().take(item), 'first')
     self.assertEqual(Below().take(item), 'first')
 
   def test_a_body_that_is_gone(self) -> None:
     def declare() -> None:
       class Holder(BaseObject):
-        take = overload(BaseMeta.WAIT['SpellL'])(first)
-        take = overload(BaseMeta.WAIT['shapes.SpellL'])(second)
+        take = overload(BaseMeta.WAIT['shapes.SpellL'])(first)
+        take = overload(BaseMeta.WAIT['_late.SpellL'])(second)
 
     declare()
 
@@ -186,18 +189,18 @@ class TestLateClassSpellings(MclsTest):
       """Takes the hooks off the namespace of 'Holder', which they keep."""
 
     gc.collect()
-    made = make('SpellL', 'shapes')
-    self.assertIs(BaseMeta.WAIT['SpellL'], made)
+    made = make('SpellL', 'shapes._late')
     self.assertIs(BaseMeta.WAIT['shapes.SpellL'], made)
+    self.assertIs(BaseMeta.WAIT['_late.SpellL'], made)
 
   def test_the_nearer_class(self) -> None:
     class Base(BaseObject):
-      take = overload(BaseMeta.WAIT['shapes.SpellJ'])(first)
+      take = overload(BaseMeta.WAIT['_late.SpellJ'])(first)
 
     class Near(Base):
-      take = overload(BaseMeta.WAIT['SpellJ'])(second)
+      take = overload(BaseMeta.WAIT['shapes.SpellJ'])(second)
 
-    made = make('SpellJ', 'shapes')
+    made = make('SpellJ', 'shapes._late')
 
     class Kid(made):
       pass
@@ -209,11 +212,11 @@ class TestLateClassSpellings(MclsTest):
 
   def test_other_signatures(self) -> None:
     class Holder(BaseObject):
-      take = overload(BaseMeta.WAIT['SpellK'])(first)
+      take = overload(BaseMeta.WAIT['shapes.SpellK'])(first)
       take = overload(int)(second)
-      give = overload(BaseMeta.WAIT['shapes.SpellK'])(second)
+      give = overload(BaseMeta.WAIT['_late.SpellK'])(second)
 
-    item = make('SpellK', 'shapes')()
+    item = make('SpellK', 'shapes._late')()
     self.assertEqual(Holder().take(item), 'first')
     self.assertEqual(Holder().take(1), 'second')
     self.assertEqual(Holder().give(item), 'second')

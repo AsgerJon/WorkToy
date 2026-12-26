@@ -18,7 +18,7 @@ from ._waiting_meta import _WaitingMeta
 if TYPE_CHECKING:  # pragma: no cover, no mutate
   from typing import Any
 
-  from ..dispatch import TypeSig
+  from ..dispatch import TypeSig, overload
 
 
 class _LateRegistry:
@@ -463,6 +463,23 @@ class _LateRegistry:
     return out
 
   @classmethod
+  def awaitedBy(cls, record: overload) -> list:
+    """
+    The placeholders the signatures of a record of '@overload' name, whose
+    class is not made. One read before its class was made and written after
+    gives way to the class as it is registered, and names nothing by then.
+    """
+    out = []
+    sigFuncs = (*record, *record.getFlexes(), *record.getVariadics())
+    for sig, _ in sigFuncs:
+      for entry in cls._entriesOf(sig):
+        if not isinstance(entry, _WaitingMeta) or entry in out:
+          continue
+        if entry.__late_class__ is None:
+          out.append(entry)
+    return out
+
+  @classmethod
   def _placeholdersIn(cls, space: Any) -> list:
     out = []
     for sig in cls._signaturesIn(space):
@@ -476,7 +493,9 @@ class _LateRegistry:
     """
     Two functions of one body at one signature are refused at the line of
     the second, but two placeholders tell only in the end that they stand
-    for one class, as 'WAIT['Node']' and 'WAIT['graph.Node']' may. The
+    for one class, as 'WAIT['graph.Node']' and 'WAIT['_node.Node']' may.
+    Where one of the names is the end of the other, 'LoadSpaceHook' has
+    refused the body already; see 'BaseSpace.addLateName'. The
     class made must be refused then, or which of the two functions a call
     reaches would depend on whether its argument is of the class itself or
     of a subclass.

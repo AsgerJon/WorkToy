@@ -1954,6 +1954,14 @@ some `WAIT` names belongs to one class: a second one is refused with
 classes have already. Two of one name in one package are told apart by the
 file, as in `WAIT['graph._node.Node']`.
 
+One class body names a class one way. `WAIT['Node']` and
+`WAIT['graph.Node']` may be one class or two, which only shows as the
+class is made, so a body writing both, at one method or at two, is refused
+with `LateNameConflict` at the line of the second. A body that means two
+classes writes the package of each, as `WAIT['graph.Node']` and
+`WAIT['shapes.Node']`. Where the class is made already, both names give
+that class, and nothing is refused.
+
 **Has the class come?** A misspelled name waits for ever, and the calls it
 should take are refused with `DispatchException`. Once everything is
 imported, `BaseMeta.getWaiting()` gives the names whose class never came.
@@ -1986,9 +1994,9 @@ A few more things to know:
 - A class statement that fails gives the name back, and what waited goes
   on waiting.
 - One body may not declare two functions at two spellings of one class, as
-  `WAIT['Node']` and `WAIT['graph.Node']`. Only the class shows that the
-  two are one, so the statement making it is refused with
-  `DuplicateSignature`.
+  `WAIT['graph.Node']` and `WAIT['_node.Node']` for the class in
+  `graph/_node.py`. Only the class shows that the two are one, so the
+  statement making it is refused with `DuplicateSignature`.
 
 ## `worktoy.keenum`
 
@@ -4022,11 +4030,12 @@ each imports from its group:
   `DescriptorException` (`Exception`).
 - `worktoy.waitaminute.meta`, the metaclasses: `IllegalInstantiation`,
   `MissingImplementation`, `DuplicateSentinel`, `DuplicateLateClass`,
-  `ControlClassError` (`TypeError`); `DelException`, `QuestionableSyntax`, `ReservedName`,
-  `UnboundClassHook`, `OverloadConflict`, `ReboundOverload`,
-  `MixedMethodKind`, `ClaimedName`, `ShadowedClassHook`, `SlotsRefused`,
-  `WrongImplementation` (`SyntaxError`); `DuplicateHook`,
-  `HookException` (`Exception`).
+  `ControlClassError` (`TypeError`); `DelException`,
+  `QuestionableSyntax`, `ReservedName`, `UnboundClassHook`,
+  `OverloadConflict`, `ReboundOverload`, `MixedMethodKind`,
+  `ClaimedName`, `ShadowedClassHook`, `SlotsRefused`,
+  `WrongImplementation`, `LateNameConflict` (`SyntaxError`);
+  `DuplicateHook`, `HookException` (`Exception`).
 - `worktoy.waitaminute.dispatch`, the overloads and conversion:
   `BareOverload`, `DispatchException`, `DuplicateSignature`,
   `TypeCastException` (`TypeError`); `UnboundCastHook` (`SyntaxError`).

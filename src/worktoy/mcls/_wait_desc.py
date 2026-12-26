@@ -56,7 +56,9 @@ class WaitDesc:
   settled. From the first 'WAIT' on, the name belongs to one class of the
   family, and a second class matching it is refused with
   'DuplicateLateClass', and so is a 'WAIT' at a name that matches two
-  classes already.
+  classes already. One class body names a class made later one way: writing
+  both 'WAIT['Node']' and 'WAIT['graph.Node']' is refused with
+  'LateNameConflict' at the line of the second.
 
   Attributes
   ----------

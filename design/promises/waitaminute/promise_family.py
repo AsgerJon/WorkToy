@@ -59,6 +59,7 @@ FAMILY = {
     'MissingImplementation': TypeError,
     'WrongImplementation': SyntaxError,
     'DuplicateLateClass': TypeError,
+    'LateNameConflict': SyntaxError,
   },
   'worktoy.waitaminute.dispatch': {
     'BareOverload': TypeError,

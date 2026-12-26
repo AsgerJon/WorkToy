@@ -77,15 +77,15 @@ class TestLateClassWithdrawn(MclsTest):
       """A family of its own within that of 'BaseMeta'."""
 
     class Holder(BaseObject):
-      @overload(BaseMeta.WAIT['WithdrawnE'])
+      @overload(BaseMeta.WAIT['shapes.WithdrawnE'])
       def take(self, item: object) -> str:
         return 'take'
 
-      @overload(str, ARGS[BaseMeta.WAIT['shapes.WithdrawnE']])
+      @overload(str, ARGS[BaseMeta.WAIT['_late.WithdrawnE']])
       def give(self, text: str, *items: object) -> str:
         """Never reached, since its class never comes."""
 
-      @overload(SpellMeta.WAIT['WithdrawnE'])
+      @overload(SpellMeta.WAIT['shapes.WithdrawnE'])
       def keep(self, item: object) -> str:
         """Never reached, since its class never comes."""
 
@@ -93,18 +93,18 @@ class TestLateClassWithdrawn(MclsTest):
       pass
 
     with self.assertRaises(ValueError) as context:
-      SpellMeta('WithdrawnE', (Moody,), {'__module__': 'shapes'},
+      SpellMeta('WithdrawnE', (Moody,), {'__module__': 'shapes._late'},
                 fails='init')
     self.assertEqual(str(context.exception), 'refused by __class_init__')
     for cls in (Holder, Below):
       with self.subTest(cls=cls.__name__):
-        self.assertEqual(cls.getWaitingAt('take'), ('WithdrawnE',))
-        self.assertEqual(cls.getWaitingAt('give'), ('shapes.WithdrawnE',))
+        self.assertEqual(cls.getWaitingAt('take'), ('shapes.WithdrawnE',))
+        self.assertEqual(cls.getWaitingAt('give'), ('_late.WithdrawnE',))
         keep = Holder.__dict__['keep']
-        self.assertIn(SpellMeta.WAIT['WithdrawnE'],
+        self.assertIn(SpellMeta.WAIT['shapes.WithdrawnE'],
                       [*keep._getSigFuncList()[0][0]])
 
-    ape = make('WithdrawnE', 'apes')()
+    ape = make('WithdrawnE', 'apes.shapes')()
     for cls in (Holder, Below):
       with self.subTest(cls=cls.__name__):
         self.assertEqual(cls().take(ape), 'take')

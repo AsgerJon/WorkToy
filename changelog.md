@@ -173,9 +173,15 @@ stands in a class body for a class of that name made later:
 - A class statement that fails after its class was made, as when a
   `__subclasshook__` refuses it or a member of an enumeration is
   declared wrongly, gives the name back, and what waited waits again.
-- One body may not declare two functions at two spellings of one class,
-  as `WAIT['Node']` and `WAIT['graph.Node']`: the statement making the
-  class raises `DuplicateSignature`.
+- One class body names a class made later one way. Writing both
+  `WAIT['Node']` and `WAIT['graph.Node']`, at one method or at two, raises
+  `LateNameConflict`, a `SyntaxError`, at the line of the second, since
+  the two may be one class or two. A body that means two writes the package
+  of each, as `WAIT['graph.Node']` and `WAIT['shapes.Node']`.
+- Two functions of one body declared at two names of one class of which
+  neither is the end of the other, as `WAIT['graph.Node']` and
+  `WAIT['_node.Node']`, show only once the class is made, and the
+  statement making it raises `DuplicateSignature`.
 - `WAIT` stands in a signature. As the field type of a box it raises
   `TypeError` while its class is not made.
 
@@ -330,8 +336,8 @@ it took about 105.
 - `abstract` in `worktoy.dispatch`.
 - `WAIT`, `getLateName`, `getWaiting`, `getLates` and `getWaitingAt` of
   `BaseMeta`; `LateClassGuard` and `LateClassHook` in
-  `worktoy.mcls.space_hooks`; `DuplicateLateClass` in
-  `worktoy.waitaminute.meta`.
+  `worktoy.mcls.space_hooks`; `DuplicateLateClass` and
+  `LateNameConflict` in `worktoy.waitaminute.meta`.
 - `ABCObject`, `ABCMeta` and `ABCSpace` in `worktoy.mcls`, and `ABCHook`
   in `worktoy.mcls.space_hooks`.
 - `MissingImplementation` and `WrongImplementation` in

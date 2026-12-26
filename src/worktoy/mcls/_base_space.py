@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from ..dispatch import TypeSig, Dispatcher
 from ..utilities import maybe
 from ..waitaminute.dispatch import DuplicateSignature
+from ..waitaminute.meta import LateNameConflict
 from . import AbstractNamespace
 from ._late_registry import _LateRegistry
 from .space_hooks import LoadSpaceHook, LateClassGuard, LateClassHook
@@ -139,6 +140,9 @@ class BaseSpace(AbstractNamespace):
   __claimed_overloads__: Optional[tuple[Claim, ...]] = None
   __method_kinds__: Optional[dict[str, tuple]] = None
   __function_kinds__: Optional[dict[str, list]] = None
+  #  By the last part of each, the names 'WAIT' was given in this body,
+  #  each with the metaclass it was read through
+  __late_names__: Optional[dict[str, list]] = None
   #  The answers of '_getInheritedSpaces' while a class is compiled
   __inherited_spaces__: Optional[dict[str, list]] = None
 
@@ -1354,6 +1358,51 @@ class BaseSpace(AbstractNamespace):
     """
     existing = maybe(self.__claimed_overloads__, ())
     self.__claimed_overloads__ = (*existing, (ov, name))
+
+  def addLateName(self, scope: type, name: str) -> None:
+    """
+    A class made later is named one way in a class body. 'Mercedes' and
+    'cars.Mercedes' may be one class or two, which only the class made in
+    the end tells, so a body writing both leaves it unknown what its
+    methods take, and must fail at the line writing the second.
+
+    Implementation
+    --------------
+
+    'LoadSpaceHook' hands over each name a 'WAIT' of the body was given,
+    while its class is not made. It is held against those of the same last
+    part. Two names are in conflict when one is the other after a dot, and
+    the metaclasses they were read through are of one family, one of the
+    two being based on the other. 'cars.Mercedes' and 'toys.Mercedes' are
+    two names, and so are 'cars.Mercedes' and 'racecars.Mercedes'.
+
+    Parameters
+    ----------
+
+    scope : type
+      The metaclass the 'WAIT' was read through.
+
+    name : str
+      The name, as the 'WAIT' wrote it.
+
+    Raises
+    ------
+
+    LateNameConflict
+      The body wrote a name before that is the end of this one, or that
+      this one is the end of.
+    """
+    existing = maybe(self.__late_names__, dict())
+    held = existing.setdefault(name.rpartition('.')[2], [])
+    for heldScope, heldName in held:
+      first, second = '.%s' % heldName, '.%s' % name
+      ends = first.endswith(second) or second.endswith(first)
+      family = issubclass(scope, heldScope) or issubclass(heldScope, scope)
+      if heldName != name and ends and family:
+        raise LateNameConflict(self.getClassName(), heldName, name)
+    if (scope, name) not in held:
+      held.append((scope, name))
+    self.__late_names__ = existing
 
   def addFallback(self, name: str, func: Callable) -> None:
     """

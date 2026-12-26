@@ -14,7 +14,7 @@ from worktoy.mcls import BaseMeta, BaseObject
 from worktoy.waitaminute import TypeException
 from worktoy.waitaminute.dispatch import DispatchException
 from worktoy.waitaminute.dispatch import DuplicateSignature
-from worktoy.waitaminute.meta import DuplicateLateClass
+from worktoy.waitaminute.meta import DuplicateLateClass, LateNameConflict
 
 
 class RefusedLateClasses(TestCase):
@@ -24,13 +24,16 @@ class RefusedLateClasses(TestCase):
   'DuplicateLateClass' before its body runs, and so does a 'WAIT' at a name
   two classes have already; the file or the package before the name tells
   them apart. A call whose signature still waits raises
-  'DispatchException'. One body declaring two functions at two spellings of
-  one class, as 'WAIT['Node']' and 'WAIT['graph.Node']', shows only once
-  that class is made, and the statement making it raises
-  'DuplicateSignature'. A 'WAIT' whose class is not made is no field type,
-  so a box of one raises 'TypeError' at the subscript. A name that is no
-  text raises 'TypeException'. Source: the docstrings of 'WaitDesc' and
-  'BaseMeta'.
+  'DispatchException'. A class body writing both 'WAIT['Node']' and
+  'WAIT['graph.Node']', at one method or at two, may mean one class or two,
+  and raises 'LateNameConflict' at the line of the second while no such
+  class is made. Two functions declared at two names of one class of which
+  neither is the end of the other, as 'WAIT['graph.Node']' and
+  'WAIT['_node.Node']', show only once that class is made, and the
+  statement making it raises 'DuplicateSignature'. A 'WAIT' whose class is
+  not made is no field type, so a box of one raises 'TypeError' at the
+  subscript. A name that is no text raises 'TypeException'. Source: the
+  docstrings of 'WaitDesc' and 'BaseMeta'.
   """
 
   def test_second_class_of_the_name(self) -> None:
@@ -67,18 +70,36 @@ class RefusedLateClasses(TestCase):
       Early().take(3)
     self.assertIsInstance(refused.exception, DispatchException)
 
+  def test_two_names_in_one_body(self) -> None:
+    lines = []
+    with self.assertRaises(Exception) as refused:
+      class Garage(BaseObject):
+        @overload(BaseMeta.WAIT['NamedTwice'])
+        def park(self, car: object) -> None:
+          pass
+
+        lines.append('park')
+
+        @overload(BaseMeta.WAIT['cars.NamedTwice'])
+        def wash(self, car: object) -> None:
+          pass
+
+        lines.append('wash')
+    self.assertIsInstance(refused.exception, LateNameConflict)
+    self.assertEqual(lines, ['park'])
+
   def test_two_spellings_of_one_class(self) -> None:
     class Holder(BaseObject):
-      @overload(BaseMeta.WAIT['SpeltTwice'])
-      def take(self, item: object) -> None:
-        pass
-
       @overload(BaseMeta.WAIT['shapes.SpeltTwice'])
       def take(self, item: object) -> None:
         pass
 
+      @overload(BaseMeta.WAIT['_files.SpeltTwice'])
+      def take(self, item: object) -> None:
+        pass
+
     with self.assertRaises(Exception) as refused:
-      BaseMeta('SpeltTwice', (BaseObject,), {'__module__': 'shapes'})
+      BaseMeta('SpeltTwice', (BaseObject,), {'__module__': 'shapes._files'})
     self.assertIsInstance(refused.exception, DuplicateSignature)
 
   def test_field_type_of_a_box(self) -> None:

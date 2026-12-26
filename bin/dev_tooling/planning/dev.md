@@ -112,8 +112,9 @@ under overloads, 'Let a signature name a class made later', added on
     after an overloaded call kept what the callers held in memory until
     the garbage collector ran. Since `1.3.0-dev9` only a name with a
     finalizer did so, and a class statement inside a function did as well.
-    Both fixed on the author's word, tests first. In the tree, not yet
-    published.
+    Both fixed on the author's word, tests first. `1.3.0-dev13` was
+    published with it by `minor-dev` and checked from PyPI as
+    `1.3.0-dev12` was.
 
 ## Overloads
 
@@ -174,6 +175,13 @@ hooks more on `BaseSpace`.
     signature waited for ever. It matches by any package holding the file
     now, tests first, swept. The manual, the promises and the refusals in
     `design` say so. Published in `1.3.0-dev12`.
+  - 2026-12-26 DEV. The author: one class body writing both
+    `WAIT['Mercedes']` and `WAIT['cars.Mercedes']` is refused, at the line
+    of the second and in the whole body, with `LateNameConflict`. The two
+    may be one class or two, which only the class made later tells. The
+    cutienator session found no class of its own that does so. Tests
+    first, swept, with the refusal and the manual in `design`. In the
+    tree, not yet published.
 
 ## Abstract classes
 

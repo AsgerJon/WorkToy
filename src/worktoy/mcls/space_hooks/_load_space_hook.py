@@ -40,7 +40,9 @@ class LoadSpaceHook(AbstractSpaceHook):
   Python calls what the class holds there without binding it. A plain
   binding at an overloaded name, or an overload at a plainly bound one,
   raises 'OverloadConflict'; binding one 'overload' object twice in a
-  body, as '__radd__ = __add__', raises 'ReboundOverload'.
+  body, as '__radd__ = __add__', raises 'ReboundOverload'; and naming a
+  class made later in two ways, 'WAIT['Node']' and 'WAIT['graph.Node']',
+  raises 'LateNameConflict', see 'BaseSpace.addLateName'.
   'postCompilePhase' builds a 'Dispatcher' for every overloaded name of the
   body or of a base, unless the body defines the name plainly, and writes
   it into the dictionary. A class whose body declares nothing at the name
@@ -109,6 +111,10 @@ class LoadSpaceHook(AbstractSpaceHook):
     ReboundOverload
       The 'overload' object is bound a second time in the body.
 
+    LateNameConflict
+      The body wrote a name in 'WAIT' before that is the end of one
+      written here, or the other way round.
+
     MixedMethodKind
       The binding is decorated as both a classmethod and a staticmethod.
 
@@ -134,6 +140,8 @@ class LoadSpaceHook(AbstractSpaceHook):
     claimedName = self.space.getClaimedName(val)
     if claimedName is not None:
       raise ReboundOverload(self.space.getClassName(), claimedName, key)
+    for late in _LateRegistry.awaitedBy(val):
+      self.space.addLateName(late.__late_scope__, late.__late_name__)
     kind = self._getMethodKind(key, kinds, val)
     functions = self._getFunctions(val)
     self.space.addMethodKind(key, kind)

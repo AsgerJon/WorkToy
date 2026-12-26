@@ -7,10 +7,11 @@ bound twice in one class body, one overloaded function declared as two
 kinds of method, the deletion of a name a hook claimed, a class hook a
 metaclass takes over, '__slots__' in the body of a worktoy class, a
 second sentinel at a taken name, a second class at a name a 'WAIT'
-names, illegal instantiation, an abstract
-class called while a method it declares is not implemented, a method
-written so that it cannot take what its abstract declaration declares,
-and a disallowed attribute in the class body of a control-flow signal.
+names, a class made later named in two ways in one class body, illegal
+instantiation, an abstract class called while a method it declares is not
+implemented, a method written so that it cannot take what its abstract
+declaration declares, and a disallowed attribute in the class body of a
+control-flow signal.
 """
 #  Apache-2.0 license
 #  Copyright (c) 2025-2026 Asger Jon Vistisen
@@ -33,6 +34,7 @@ from ._shadowed_class_hook import ShadowedClassHook
 from ._slots_refused import SlotsRefused
 from ._duplicate_sentinel import DuplicateSentinel
 from ._duplicate_late_class import DuplicateLateClass
+from ._late_name_conflict import LateNameConflict
 from ._control_class_error import ControlClassError
 
 __all__ = [
@@ -53,5 +55,6 @@ __all__ = [
   'SlotsRefused',
   'DuplicateSentinel',
   'DuplicateLateClass',
+  'LateNameConflict',
   'ControlClassError',
 ]
