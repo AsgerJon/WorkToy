@@ -56,7 +56,7 @@ Items: 1 at `LTS`.
 
 The next minor release, which the author proposed on 2026-11-22 for
 abstract classes. `1.3.0-dev0` was published on 2026-11-22 and the
-newest build, `1.3.0-dev14`, on 2026-12-26. The level of the cycle is
+newest build, `1.3.0-dev15`, on 2026-12-26. The level of the cycle is
 locked at minor.
 
 Items: 1 at `DEV`.

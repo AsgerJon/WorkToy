@@ -262,6 +262,8 @@ together, and the reports of earlier reviews are under `archive`.
   slotted and dataclass baselines.
 - `bin/dev_tooling/yeet_cache.sh` lists every `__pycache__` directory
   and removes them once confirmed.
+- `bin/dev_tooling/logbook.md` says what was done in each working
+  session, the newest first.
 - `tmp` at the repository root is ignored by git. Scratch output, notes
   and abandoned work go there.
 

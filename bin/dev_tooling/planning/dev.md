@@ -120,7 +120,13 @@ under overloads, 'Let a signature name a class made later', added on
     with `1.3.0-dev7`.
   - 2026-12-26 DEV. `1.3.0-dev14` was published by `minor-dev` with
     `LateNameConflict`, in the item under overloads, and checked from PyPI
-    as `1.3.0-dev13` was.
+    as `1.3.0-dev13` was. The cutienator session ran its suite against it:
+    of 2323 files 2317 pass, and the 6 others fail with `1.3.0-dev7` too,
+    for reasons of its own.
+  - 2026-12-26 DEV. `1.3.0-dev15` was published by `minor-dev`. In it an
+    enumeration that writes the lookup of its names itself is asked by it
+    again, in the item 'Find a member of an enumeration by its name in one
+    step'. Checked from PyPI as `1.3.0-dev14` was.
 
 ## Overloads
 
@@ -553,7 +559,7 @@ every name, as in 1.2.3.
   - 2026-12-26 DEV. Published in `1.3.0-dev12`.
   - 2026-12-26 The first form passed over a `_resolveFromName` written
     anew, as cutienator found. On the author's word it is asked again,
-    tests first; it goes out with the next dev build.
+    tests first. Published in `1.3.0-dev15`.
 
 ---
 
