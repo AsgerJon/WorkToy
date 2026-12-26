@@ -108,6 +108,12 @@ under overloads, 'Let a signature name a class made later', added on
     overloads. Checked from PyPI: the hashes, the files against the tree,
     all tests, the design tests and the manual against the wheel on every
     Python from 3.7 to 3.15, and a plain install on 3.15 and 3.7.
+  - 2026-12-26 DEV. The cutienator session found that an exception caught
+    after an overloaded call kept what the callers held in memory until
+    the garbage collector ran. Since `1.3.0-dev9` only a name with a
+    finalizer did so, and a class statement inside a function did as well.
+    Both fixed on the author's word, tests first. In the tree, not yet
+    published.
 
 ## Overloads
 

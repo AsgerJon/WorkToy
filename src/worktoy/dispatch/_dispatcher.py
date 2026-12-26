@@ -986,7 +986,16 @@ class Dispatcher(Object):
     """
     The finalizer must run after every call that has a receiver, whichever
     function took it and whether or not it raised, and an exception it
-    raises must be chained from that of the call.
+    raises must be chained from that of the call. Once the exception is
+    caught, nothing the callers held may stay alive for it.
+
+    Implementation
+    --------------
+
+    The exception of the call is kept until the finalizer has run, and let
+    go of then. It holds the frame through its traceback, and a frame
+    still holding it would keep both, with every frame on the way, until
+    the garbage collector comes by.
 
     Parameters
     ----------
@@ -1023,6 +1032,8 @@ class Dispatcher(Object):
           if raised is None:
             raise finalException
           raise finalException from raised
+        finally:
+          raised = None
 
     return finalized
 

@@ -29,6 +29,13 @@ class Answer:
   __hash__ = object.__hash__
 
 
+class Echo(Answer):
+  """An 'Answer' that gives back what it is called with."""
+
+  def __call__(self, *args) -> tuple:
+    return (self.text, *args)
+
+
 class TestOverloadsClaimingToEqual(MclsTest):
   """
   One declaration reached twice is harmless, and two at one signature leave
@@ -85,3 +92,16 @@ class TestOverloadsClaimingToEqual(MclsTest):
       with self.subTest(declare=declare.__name__):
         self._refused(declare, first, second)
         self.assertIsNone(declare(first, first))
+
+  def test_each_called_as_its_own_kind(self) -> None:
+    ofClass, ofInstance = Echo('class'), Echo('instance')
+
+    class Mixed(BaseObject):
+      take = classmethod(overload(int)(ofClass))
+      take = overload(str)(ofInstance)
+
+    mixed = Mixed()
+    self.assertTrue(ofClass == ofInstance)
+    self.assertEqual(mixed.take(1), ('class', Mixed, 1))
+    self.assertEqual(mixed.take('a'), ('instance', mixed, 'a'))
+    self.assertEqual(Mixed.take(1), ('class', Mixed, 1))

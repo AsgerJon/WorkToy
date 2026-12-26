@@ -532,6 +532,20 @@ Each of these failed, or passed in silence, in 1.2.3:
   method `EZData` would write, as `asDict`, a class listing another
   `EZData` base before it took the dispatcher over, and a call the base
   refused then named that class. The class gets a copy now.
+- **What an exception kept alive.** An exception that came through an
+  overloaded method, or a class statement inside a function, kept
+  everything the functions on the way held in memory until the garbage
+  collector came by, although the exception was caught. An object that
+  does something as it ends, as a file that is closed, did it late. It
+  goes at once now, as in plain Python:
+
+      def visit() -> None:
+        car = Car()
+        try:
+          Garage().park('nowhere')   # 'park' is overloaded and raises
+        except DispatchException:
+          pass
+        #  'car' ends here
 
 ### Different from 1.2.3, and to know
 

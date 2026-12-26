@@ -451,6 +451,10 @@ class AbstractNamespace(dict):
     The dictionary is asked, then the shadow record; every hook's
     'getItemPhase' runs, with the 'KeyError' as value on a miss, which is
     then raised again for the interpreter to look among the global names.
+    The frame lets go of it on the way out: the 'KeyError' holds the frame
+    through its traceback, and the two would keep each other, and all that
+    the code around the class statement holds, until the garbage collector
+    comes by.
 
     Parameters
     ----------
@@ -491,7 +495,10 @@ class AbstractNamespace(dict):
       except Exception as exception:
         raise HookException(exception, self, key, val, hook)
     if missing is not None:
-      raise missing
+      try:
+        raise missing
+      finally:
+        val = missing = None
     return val
 
   def __setitem__(self, key: str, val: Any, **kwargs) -> None:
