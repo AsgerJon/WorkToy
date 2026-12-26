@@ -18,13 +18,13 @@ class LateClassGuard(AbstractSpaceHook):
   """
   'SomeMeta.WAIT['graph.Node']' stands for the one class made by
   'SomeMeta' or a metaclass based on it that the name matches: by the
-  whole name the class goes by, its late name, and the end of its
-  module. A second class statement matching the name would leave it
-  unknown which class is meant, and must fail at its line, before its
-  body runs, whichever metaclass of the family makes it, a metaclass
-  writing a '__prepare__' of its own included. Which package the class
-  is in, and under which qualified name, decide whether it matches, and
-  both are known only once the body has begun.
+  whole name the class goes by, its late name, and its module or a package
+  holding it. A second class statement matching the name would leave it
+  unknown which class is meant, and must fail at its line, before its body
+  runs, whichever metaclass of the family makes it, a metaclass writing a
+  '__prepare__' of its own included. Which package the class is in, and
+  under which qualified name, decide whether it matches, and both are
+  known only once the body has begun.
 
   Implementation
   --------------

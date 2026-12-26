@@ -38,10 +38,14 @@ class _LateRegistry:
   by, which may itself be dotted, as 'Qt3DInput.QMouseEvent' for a
   class of a C++ namespace. A name in 'WAIT' matches a class when it
   ends with the whole late name, and what comes before, if anything, is
-  the end of the module at a dot. So for a class 'Node' of the module
-  'pkg.graph', 'Node', 'graph.Node' and 'pkg.graph.Node' match, and
-  'apes.Node' does not; and 'QMouseEvent' matches the class of 'QtGui'
-  going by that name, never the one going by 'Qt3DInput.QMouseEvent'.
+  its module or a package holding it, whole or its end at a dot, as an
+  import would name it. So a class 'Node' of the file 'pkg/graph.py', and
+  one of 'pkg/graph/_node.py', match 'Node', 'graph.Node' and
+  'pkg.graph.Node', and not 'apes.Node'; and 'QMouseEvent' matches the
+  class of 'QtGui' going by that name, never the one going by
+  'Qt3DInput.QMouseEvent'. Which package hands a class on is not known
+  yet as it is made, so two classes of one name in one package both match
+  the name of the package, and the second is refused.
   Class-level tables, read and changed under one re-entrant lock, each
   keyed by the last part of a name: the classes made by a metaclass
   based on 'BaseMeta', held by weak reference with their modules and
@@ -93,7 +97,9 @@ class _LateRegistry:
     """
     Whether the name of a 'WAIT' matches the class of 'module' going by
     'lateName': the name is the late name, or ends with it after a dot,
-    what comes before being the module or the end of it after a dot.
+    what comes before being the module, a package holding it, or the end
+    of either after a dot. A class is imported from any of those, and
+    which package hands it on is not known yet as the class is made.
     """
     if name == lateName:
       return True
@@ -101,9 +107,7 @@ class _LateRegistry:
     if not name.endswith(tail):
       return False
     prefix = name[:len(name) - len(tail)]
-    if module == prefix:
-      return True
-    return True if module.endswith('.%s' % prefix) else False
+    return True if '.%s.' % prefix in '.%s.' % module else False
 
   @classmethod
   def _madeIn(cls, scope: type, name: str) -> tuple:

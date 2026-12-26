@@ -105,7 +105,7 @@ class BaseMeta(AbstractMetaclass):
   ) -> str:
     """
     A 'WAIT' finds a class by its module and the name it goes by, its
-    late name, as 'graph.Node' names the 'Node' of the module 'graph',
+    late name, as 'graph.Node' names what 'from graph import Node' gives,
     and a dotted name in the 'WAIT' tells apart two packages that each
     have a class of one name. A library whose classes go by names its
     modules do not spell, as a class of a C++ namespace,

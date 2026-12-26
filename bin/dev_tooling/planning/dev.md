@@ -157,6 +157,11 @@ hooks more on `BaseSpace`.
     still count as two.
   - 2026-12-24 DEV. Published in `1.3.0-dev6` with the work of that day.
     The state of 2026-12-07 had gone out the same day in `1.3.0-dev5`.
+  - 2026-12-26 DEV. The author: 'cars.Mercedes' means what `from cars
+    import Mercedes` gives. It had matched the end of the file alone, so
+    in a package of one class per file it matched nothing, and the
+    signature waited for ever. It matches by any package holding the file
+    now, tests first, swept. It goes out with the next dev build.
 
 ## Abstract classes
 

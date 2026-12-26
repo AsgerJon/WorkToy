@@ -22,7 +22,7 @@ class RefusedLateClasses(TestCase):
   Each of the following is refused, and the exception named is the one
   raised as of 1.3.0. A second class at a name some 'WAIT' names raises
   'DuplicateLateClass' before its body runs, and so does a 'WAIT' at a name
-  two classes have already; the end of the module before the name tells
+  two classes have already; the file or the package before the name tells
   them apart. A call whose signature still waits raises
   'DispatchException'. One body declaring two functions at two spellings of
   one class, as 'WAIT['Node']' and 'WAIT['graph.Node']', shows only once

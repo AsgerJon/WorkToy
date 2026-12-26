@@ -129,10 +129,13 @@ stands in a class body for a class of that name made later:
   that metaclass, which `@overload` takes as any class.
 - A class is known by its module and the name it goes by, its late
   name. A name in `WAIT` matches a class when it ends with the whole
-  late name, and what comes before, if anything, is the end of the
-  module at a dot. Two packages may each have a `Node`:
-  `WAIT['graph.Node']` names the one of `graph` alone, where
-  `WAIT['Node']` would match both. A class going by the dotted late
+  late name, and what comes before, if anything, is the module of the
+  class or a package holding it. `WAIT['graph.Node']` thus names what
+  `from graph import Node` gives, whether `graph` is the file
+  `graph.py` or a package with a file `_node.py`. Two packages may each
+  have a `Node`: `WAIT['graph.Node']` names the one of `graph` alone,
+  where `WAIT['Node']` would match both. Two classes of one name in one
+  package are told apart by the file, as in `WAIT['graph._node.Node']`. A class going by the dotted late
   name `Qt3DInput.QMouseEvent` is matched by that name, never by
   `WAIT['QMouseEvent']`, so it stands beside a class going by
   `QMouseEvent` in another module.

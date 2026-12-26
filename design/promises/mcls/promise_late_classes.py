@@ -25,16 +25,19 @@ class PromiseLateClasses(TestCase):
   such a signature is held to as any other.
 
   A class is known by its module and the name it goes by, and 'WAIT' takes
-  the end of the module before the name: 'WAIT['graph.Node']' names the
-  'Node' of 'graph', or of a package's 'graph', and no other. A metaclass
-  of a project has a 'WAIT' of its own, which names the classes of that
-  metaclass and of those based on it, and says with the classmethod
-  'getLateName(mcls, name, module, qualname, **kwargs)', called by position,
-  which name a class goes by. 'getWaiting' gives the names waited for whose
-  class is not made, 'getLates' the classes that were waited for and came,
-  and 'SomeClass.getWaitingAt(name)' the names one overloaded name of a
-  class still waits for. Source: the docstrings of 'WaitDesc' and
-  'BaseMeta', and section 8 of the mcls part of 'design/manual.md'.
+  before the name what an import takes: 'WAIT['graph.Node']' names the
+  class 'from graph import Node' gives, where 'graph' is a file or a
+  package with the class in a file of its own, and may lie in a package
+  itself. A class of that name from anywhere else is no concern of it. A
+  metaclass of a project has a 'WAIT' of its own, which names the classes
+  of that metaclass and of those based on it, and says with the
+  classmethod 'getLateName(mcls, name, module, qualname, **kwargs)',
+  called by position, which name a class goes by. 'getWaiting' gives the
+  names waited for whose class is not made, 'getLates' the classes that
+  were waited for and came, and 'SomeClass.getWaitingAt(name)' the names
+  one overloaded name of a class still waits for. Source: the docstrings
+  of 'WaitDesc' and 'BaseMeta', and section 8 of the mcls part of
+  'design/manual.md'.
   """
 
   def test_class_made_later(self) -> None:
@@ -128,6 +131,26 @@ class PromiseLateClasses(TestCase):
     for module in ('trees', 'package.graph'):
       LateNode = BaseMeta('LateNode', (BaseObject,), {'__module__': module})
       self.assertEqual(LateReader().read(LateNode()), module.split('.')[-1])
+
+  def test_class_in_a_file_of_a_package(self) -> None:
+    class LateHouse(BaseObject):
+      @overload(BaseMeta.WAIT['cars.LateCar'])
+      def park(self, car: object) -> str:
+        return 'parked'
+
+      @overload.fallback
+      def park(self, *args: object) -> str:
+        return 'turned away'
+
+    #  'cars/__init__.py' holds 'from ._late_car import LateCar'.
+    answers = []
+    for module in ('toys._late_car', 'garage.cars._late_car'):
+      LateCar = BaseMeta('LateCar', (BaseObject,), {'__module__': module})
+      answers.append(LateHouse().park(LateCar()))
+    self.assertEqual(answers, ['turned away', 'parked'])
+    for name in ('cars.LateCar', 'garage.cars.LateCar',
+                 'cars._late_car.LateCar'):
+      self.assertIs(BaseMeta.WAIT[name], LateCar)
 
   def test_name_a_metaclass_gives(self) -> None:
     class QtMeta(BaseMeta):

@@ -1945,11 +1945,14 @@ two classes may be in two files, imported in either order.
 is built from its field type, so `AttriBox[BaseMeta.WAIT['Window']]` is
 refused with `TypeError` for as long as there is no `Window`.
 
-**What if two classes have the same name?** Write the end of the module
-before it. `WAIT['graph.Node']` names the `Node` of the file `graph.py`, on
-its own or in a package, and no other. A name some `WAIT` names belongs to
-one class: a second one is refused with `DuplicateLateClass` before its
-body runs, and so is a `WAIT` at a name two classes have already.
+**What if two classes have the same name?** Write where you import it from
+before it. `WAIT['graph.Node']` names what `from graph import Node` gives.
+`graph` may be the file `graph.py`, or a package with the class in a file
+of its own, as `graph/_node.py`, and may lie in a package itself. A name
+some `WAIT` names belongs to one class: a second one is refused with
+`DuplicateLateClass` before its body runs, and so is a `WAIT` at a name two
+classes have already. Two of one name in one package are told apart by the
+file, as in `WAIT['graph._node.Node']`.
 
 **Has the class come?** A misspelled name waits for ever, and the calls it
 should take are refused with `DispatchException`. Once everything is
