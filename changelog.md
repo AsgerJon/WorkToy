@@ -258,6 +258,35 @@ one a value that cannot be had for a later combination fails where that
 combination is first used, and no longer at the class statement. `dir` of
 such a class lists the combinations made so far.
 
+### `EZData`, casts, new objects and the start of a program
+
+Measured on Python 3.15, against the last build before the change:
+
+| what | before | now |
+| --- | ---: | ---: |
+| `a == b` of two `EZData` instances | 1.26 us | 0.34 us |
+| `hash` of a frozen one | 0.61 us | 0.20 us |
+| `a < b` of ordered ones | 1.10 us | 0.33 us |
+| an instance of three defaults | 2.3 us | 1.3 us |
+| an `int` given to an overload declaring `float` | 2.0 us | 1.4 us |
+| an object of a class without an `__init__` | 1.2 us | 0.9 us |
+| `Color['GREEN']` of a `KeeNum` | 0.70 us | 0.36 us |
+| 148 classes with many overloads | 284 ms | 218 ms |
+| `import worktoy` | 65 ms | 49 ms |
+
+- Comparing, ordering and hashing an `EZData` instance reads all its values
+  in one step. Where a project gives its dataclasses an iteration of their
+  own, with a subclass of `EZHook`, the three follow it as before. The
+  name `__ez_values__` is one more that `EZData` sets on every class, and
+  a class body binding it is refused with `ReservedAttributeError`.
+- A default that is a number, a `str` or `bytes` is handed out as it is,
+  as a copy of it always was. Any other is built for each instance.
+- How a value of one builtin class becomes one of another is looked up in an
+  overloaded call. `typeCast` decides it as before.
+- `worktoy.keenum`, `worktoy.ezdata` and their exceptions are loaded when a
+  program first uses them, as `worktoy.work_test` is. They are there after
+  `import worktoy` as before.
+
 ### A write through an `AttriBox` stores the value at once
 
 A write through a box with no write callback, of a value whose class is

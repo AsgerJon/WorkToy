@@ -107,6 +107,7 @@ class EZSpace(BaseSpace):
     '__is_ordered__',
     '__kw_only__',
     '__ez_generated__',
+    '__ez_values__',
   )
 
   #  Private Variables

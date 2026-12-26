@@ -473,7 +473,9 @@ class LoadSpaceHook(AbstractSpaceHook):
     bound fallback for the one reached through the class. A dispatcher
     holding a fallback declared as a bound method leaves a static one to
     the dispatcher reached through the class. A namespace handing out two
-    fallbacks for one of them is refused by the dispatcher.
+    fallbacks for one of them is refused by the dispatcher. The
+    signatures are those of the namespaces themselves, and the dispatcher
+    is told so, unless a namespace of a project hands out others.
 
     Parameters
     ----------
@@ -549,4 +551,6 @@ class LoadSpaceHook(AbstractSpaceHook):
       dispatcher.setFallbackFunction(fallback)
     if finalizer is not None:
       dispatcher.setFinalizerFunction(finalizer)
+    if self.space._sharesSignatures():
+      dispatcher.markShared()
     return dispatcher

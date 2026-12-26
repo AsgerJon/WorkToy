@@ -200,6 +200,18 @@ class TestTypeCast(UtilitiesTest):
     self.assertEqual(out, 2)
     self.assertIs(type(out), Inherits)
 
+  def test_hook_of_none_passed_over(self) -> None:
+    class Base:
+      @classmethod
+      def __cast_as__(cls, value: object) -> object:
+        return cls()
+
+    class Bare(Base):
+      __cast_as__ = None
+
+    self.assertIs(type(typeCast(Bare, 5)), Bare)
+    self.assertTrue(hasCastRule(Bare))
+
   def test_hook_errors_propagate(self) -> None:
     with self.assertRaises(TypeCastException) as context:
       typeCast(Count, 'x')

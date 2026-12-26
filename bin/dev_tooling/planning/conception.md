@@ -1,6 +1,6 @@
 # Planned work: `CONCEPTION`
 
-Brought up to date: 2026-12-25.
+Brought up to date: 2026-12-26.
 
 The items of planned work that stand at `CONCEPTION`: an idea. It is
 named, perhaps measured, and nobody has written what it would take.
@@ -46,25 +46,6 @@ method pays it at every call that is given a worktoy class.
   - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
   - 2026-12-25 CONCEPTION. An overloaded call hashes no class any more,
     which leaves the classes a project uses as keys itself.
-
----
-
-### Optimize instance creation
-
-65 ns against 1244 ns. `BaseObject()` took 392 ns on 2026-11-09, and
-why it tripled has not been looked into.
-
-- Status: CONCEPTION
-- Level: micro
-- Scale: unsized
-- Release: none
-- Next: someone finds where the time goes
-- History:
-  - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
-  - 2026-11-12 CONCEPTION. Measured again, three times slower.
-  - 2026-12-25 CONCEPTION. An object without arguments takes 1165 ns,
-    and 914 in the prototype of that day, which looks at the arguments
-    first.
 
 ---
 

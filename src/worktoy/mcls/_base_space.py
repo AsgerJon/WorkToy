@@ -43,6 +43,16 @@ _GATHERERS: tuple = (
   'collectFunctionKinds',
 )
 
+#  Those of them, and what they read, that hand out signatures.
+_SIGNATURE_GIVERS: tuple = (
+  'collectOverloads',
+  'collectFlexes',
+  'collectVariadics',
+  'getOverloads',
+  'getFlexes',
+  'getVariadics',
+)
+
 
 class BaseSpace(AbstractNamespace):
   """
@@ -673,8 +683,25 @@ class BaseSpace(AbstractNamespace):
       Whether every method gathering the declarations is that of
       'BaseSpace'.
     """
+    return self._leavesAlone(_GATHERERS)
+
+  def _sharesSignatures(self, ) -> bool:
+    """
+    A dispatcher built from the signatures the namespaces themselves hold
+    need not be gone through again once those have been; see 'followSwap'
+    of 'Dispatcher'. A namespace class of a project may hand out others.
+
+    Returns
+    -------
+
+    bool
+      Whether every method handing out signatures is that of 'BaseSpace'.
+    """
+    return self._leavesAlone(_SIGNATURE_GIVERS)
+
+  def _leavesAlone(self, methods: tuple) -> bool:
     cls = type(self)
-    for method in _GATHERERS:
+    for method in methods:
       if getattr(cls, method) is not getattr(BaseSpace, method):
         return False
     return True
@@ -1134,9 +1161,8 @@ class BaseSpace(AbstractNamespace):
     """
     kinds = self._gatherFunctionKinds((self,), name)
     own = self._kindIn(kinds, func)
-    bag = sig.getBag()
     for flexSig, flexFunc in self.getFlexes().get(name, []):
-      if flexSig.getBag() != bag or flexFunc is func:
+      if flexFunc is func or flexSig.getBag() != sig.getBag():
         continue
       if self._mayMeet(self._kindIn(kinds, flexFunc), own):
         raise DuplicateSignature(sig, flexFunc, func)

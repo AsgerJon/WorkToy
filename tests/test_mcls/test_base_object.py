@@ -35,6 +35,28 @@ class TestBaseObject(MclsTest):
       Point(k=1)
     self.assertEqual(str(context.exception), 'Point() takes no arguments')
 
+  def test_nothing_asked_without_arguments(self) -> None:
+    asked = []
+
+    class AskedMeta(BaseMeta):
+      """Notes each read of the two methods on its classes."""
+
+      def __getattribute__(cls, name: str) -> object:
+        if name in ('__init__', '__new__'):
+          asked.append(name)
+        return BaseMeta.__getattribute__(cls, name)
+
+    class Bare(BaseObject, metaclass=AskedMeta):
+      """Writes neither."""
+
+    del asked[:]
+    self.assertIsInstance(Bare(), Bare)
+    self.assertEqual(asked, [])
+    with self.assertRaises(TypeError) as context:
+      Bare(1)
+    self.assertEqual(str(context.exception), 'Bare() takes no arguments')
+    self.assertEqual(asked, ['__init__', '__new__'])
+
   def test_own_init_takes_arguments(self) -> None:
     class Point(BaseObject):
       def __init__(self, *args, **kwargs) -> None:

@@ -98,6 +98,11 @@ under overloads, 'Let a signature name a class made later', added on
     checked from PyPI: the hashes, the files against the tree, and all
     tests and the manual against the wheel on every Python from 3.7 to
     3.15.
+  - 2026-12-26 DEV. `1.3.0-dev11` was published on 2026-12-25 with the code
+    of `1.3.0-dev10` and checked. The cutienator session ran its suite
+    against `1.3.0-dev10`: all 1956 files pass, and a start with seven
+    classes of QtWidgets takes 0.49 s where it took 0.58 with
+    `1.3.0-dev7`. Six more items on speed joined, at UNDERWAY.
 
 ## Overloads
 

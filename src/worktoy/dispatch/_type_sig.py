@@ -357,7 +357,7 @@ class TypeSig:
   def __eq__(self, other: object) -> bool:
     if not isinstance(other, type(self)):
       return NotImplemented
-    mine, theirs = self.getRawTypes(), other.getRawTypes()
+    mine, theirs = self.__raw_types__, other.__raw_types__
     if len(mine) != len(theirs):
       return False
     for this, that in zip(mine, theirs):
@@ -463,14 +463,17 @@ class TypeSig:
     placeholder 'WAIT' of 'worktoy.mcls' gives for a class not made yet.
     Once the class is made, the signature must match instances of it, and
     must have been declared with it, so that nothing brings the stand-in
-    back.
+    back. Every signature of every class built on a waiting one is asked,
+    and hardly any names the class, so one that does not must cost little.
 
     Implementation
     --------------
 
     'oldType' is replaced by 'newType' in place, in the entries dispatch
     matches on and in the declared entries, and so is the inner type of a
-    trailing 'ARGS'. The hash changes, as for 'swapTHIS'.
+    trailing 'ARGS'. The hash changes, as for 'swapTHIS'. A signature that
+    does not name 'oldType' keeps its entries, and one whose entries are
+    those declared is gone through once.
 
     Parameters
     ----------
@@ -481,12 +484,24 @@ class TypeSig:
     newType : type
       The class to put in its place.
     """
-    self.__raw_types__ = self._swapIn(self.getRawTypes(), oldType, newType)
-    declared = self.getDeclaredTypes()
-    self.__declared_types__ = self._swapIn(declared, oldType, newType)
+    raw, declared = self.__raw_types__, self.__declared_types__
+    self.__raw_types__ = self._swapIn(raw, oldType, newType)
+    if declared is raw:
+      self.__declared_types__ = self.__raw_types__
+    else:
+      #  This branch is reached by the following:
+      #  - The signature names 'THIS', which the class took the place of
+      self.__declared_types__ = self._swapIn(declared, oldType, newType)
 
   @staticmethod
   def _swapIn(types: tuple, oldType: type, newType: type) -> tuple:
+    for rawType in types:
+      if rawType is oldType:
+        break
+      if isinstance(rawType, ARGS) and rawType.__inner_type__ is oldType:
+        break
+    else:
+      return types
     newTypes = []
     for rawType in types:
       if rawType is oldType:

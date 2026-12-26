@@ -6,7 +6,9 @@ TestKeeMetaResolve tests the member resolution of 'KeeMeta' from
 #  Copyright (c) 2026 Asger Jon Vistisen
 from __future__ import annotations
 
-from worktoy.keenum import KeeNum, Kee
+from unittest import mock
+
+from worktoy.keenum import KeeMeta, KeeNum, Kee
 from worktoy.waitaminute import TypeException
 from worktoy.waitaminute.keenum import KeeResolveError
 from . import KeenumTest, WeekDay, Shade, Bag
@@ -32,6 +34,79 @@ class TestKeeMetaResolve(KeenumTest):
         self.assertIs(WeekDay[name], WeekDay.MONDAY)
     self.assertIs(WeekDay._resolveFromName('tuesday'), WeekDay.TUESDAY)
     self.assertIs(WeekDay._resolveFromName('nope'), NotImplemented)
+
+  def test_plain_text_and_number_are_no_members(self) -> None:
+    class Text(str):
+      """A text of a class of its own."""
+
+    asked = []
+    holds = KeeMeta._holds
+
+    def watched(cls, identifier: object) -> bool:
+      asked.append(identifier)
+      return holds(cls, identifier)
+
+    with mock.patch.object(KeeMeta, '_holds', watched):
+      self.assertIs(WeekDay('monday'), WeekDay.MONDAY)
+      self.assertIs(WeekDay['tirsdag'], WeekDay.TUESDAY)
+      self.assertIs(Shade(9), Shade.DARK)
+      self.assertIs(Shade[0], Shade.LIGHT)
+      self.assertEqual(asked, [])
+      self.assertIs(WeekDay(Text('monday')), WeekDay.MONDAY)
+      self.assertIs(WeekDay(WeekDay.SUNDAY), WeekDay.SUNDAY)
+      self.assertEqual(asked, ['monday', WeekDay.SUNDAY])
+    self.assertIs(WeekDay(Text('tirsdag')), WeekDay.TUESDAY)
+    with self.assertRaises(KeeResolveError) as context:
+      WeekDay(Text('nothing'))
+    self.assertIs(context.exception.keeNum, WeekDay)
+    self.assertEqual(context.exception.identifier, 'nothing')
+    self.assertIn("'nothing'", str(context.exception))
+
+  def test_identifier_claiming_to_equal(self) -> None:
+    class YesMeta(type):
+      """Its classes answer every question of equality with 'True'."""
+
+      def __eq__(cls, other: object) -> bool:
+        return True
+
+      __hash__ = type.__hash__
+
+    class Coin(metaclass=YesMeta):
+      """No identifier of anything."""
+
+    class Text(str, metaclass=YesMeta):
+      """A text of a class of its own."""
+
+    self.assertTrue(Coin == str)
+    coin = Coin()
+    with self.assertRaises(KeeResolveError) as context:
+      WeekDay(coin)
+    self.assertIs(context.exception.keeNum, WeekDay)
+    self.assertIs(context.exception.identifier, coin)
+    self.assertIn('WeekDay', str(context.exception))
+    self.assertIs(WeekDay(Text('monday')), WeekDay.MONDAY)
+
+  def test_members_claiming_to_equal(self) -> None:
+    class Text(str):
+      """A text of a class of its own."""
+
+    class Agreeing(KeeNum):
+      ONE = Kee[int](10)
+      TWO = Kee[int](20)
+
+      @classmethod
+      def __class_resolve__(cls, identifier: object) -> object:
+        return cls.TWO if identifier == 2.5 else NotImplemented
+
+      def __eq__(self, other: object) -> bool:
+        return True
+
+      __hash__ = KeeNum.__hash__
+
+    self.assertTrue(Agreeing.ONE == NotImplemented)
+    self.assertIs(Agreeing(Text('one')), Agreeing.ONE)
+    self.assertIs(Agreeing(2.5), Agreeing.TWO)
+    self.assertIs(Agreeing(20), Agreeing.TWO)
 
   def test_value(self) -> None:
     self.assertIs(WeekDay('tirsdag'), WeekDay.TUESDAY)

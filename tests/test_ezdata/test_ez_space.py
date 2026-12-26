@@ -35,7 +35,7 @@ class TestEZSpace(EzdataTest):
     self.assertIsInstance(EZSpace.__dict__['ezHook'], EZHook)
     self.assertEqual(len(EZSpace.__reserved_ez_names__), 7)
     self.assertEqual(len(EZSpace.__reserved_ez_methods__), 11)
-    self.assertEqual(len(EZSpace.__reserved_ez_attributes__), 6)
+    self.assertEqual(len(EZSpace.__reserved_ez_attributes__), 7)
 
   def test_inherited_fields_are_clones(self) -> None:
     space = Vector3.__namespace__

@@ -122,14 +122,63 @@ _HANDLERS = (
 )
 
 
+#  By 'id', since a builtin lives as long as the program, and neither the
+#  hash nor the equality of a class is asked.
+_HANDLER_IDS = {id(builtin): handler for builtin, handler in _HANDLERS}
+
+
 def _familyHandler(target: type) -> Optional[Callable[[Any], Any]]:
   """The converter of 'target' when it is one of the family builtins
   itself, else None. Compared by identity: a subclass of a builtin is
   not the builtin, and casts only through '__cast_as__'."""
-  for builtin, handler in _HANDLERS:
-    if target is builtin:
-      return handler
+  key = id(target)
+  if key in _HANDLER_IDS:
+    return _HANDLER_IDS[key]
   return None
+
+
+def familyConverters(widening: bool) -> dict:
+  """
+  An overloaded call may try many casts before one succeeds, nearly all of
+  them between two builtin classes. Which function converts one to the
+  other, and that none does, as for a number and a text, is known from the
+  two classes alone, and must be found without a call that is refused by
+  raising.
+
+  Implementation
+  --------------
+
+  Every ordered pair of two different family builtins is a key. Its value
+  is the converter 'typeCast' uses, which still refuses a value it would
+  lose something of, or 'None' where the two are of different families. A
+  'bool' is an 'int' and never reaches the converter of one.
+
+  Parameters
+  ----------
+
+  widening : bool
+    Whether a number is converted to a wider one alone, 'int' to 'float'
+    to 'complex', and any narrowing pair is 'None'.
+
+  Returns
+  -------
+
+  dict
+    From '(id(target), id(source))' to the converter or 'None'.
+  """
+  out = dict()
+  for target, handler in _HANDLERS:
+    for source, _ in _HANDLERS:
+      if source is target:
+        continue
+      convert = handler
+      if (target in _NUMBERS) is not (source in _NUMBERS):
+        convert = None
+      elif widening and target in _NUMBERS:
+        if _NUMBERS.index(source) > _NUMBERS.index(target):
+          convert = None
+      out[id(target), id(source)] = convert
+  return out
 
 
 def _bindOverloadedHook(hook: Any, target: type) -> Callable[[Any], Any]:
@@ -162,7 +211,10 @@ def _findCastHook(target: type) -> Optional[Callable[[Any], Any]]:
   with the value bound as 'self' or fail one frame deeper with a
   misleading 'TypeError'."""
   for klass in getattr(target, '__mro__', ()):
-    hook = vars(klass).get('__cast_as__', None)
+    held = klass.__dict__
+    if '__cast_as__' not in held:
+      continue
+    hook = held['__cast_as__']
     if hook is None:
       continue
     if isinstance(hook, classmethod):

@@ -58,6 +58,7 @@ class _CallMemory:
 
   missed : set
     The classes of the calls that no function takes without a cast.
+    Changed in place as well.
 
   room : int
     How many calls are remembered of either sort beyond the exact ones,
@@ -181,11 +182,6 @@ class _CallMemory:
     if not self.__plain_checks__:
       return False
     return all([self._answersPlainly(arg) for arg in args])
-
-  def isMissed(self, args: tuple) -> bool:
-    if not self.missed:
-      return False
-    return self.keyOf((*map(type, args),)) in self.missed
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  SETTERS  # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #

@@ -548,7 +548,7 @@ class _LateRegistry:
     for member in family:
       for value in [*vars(member).values()]:
         if isinstance(value, Dispatcher):
-          value.swapType(oldType, newType)
+          value.followSwap(oldType, newType)
       for subclass in type.__subclasses__(member):
         if subclass not in family:
           family.append(subclass)

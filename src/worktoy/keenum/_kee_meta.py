@@ -693,12 +693,24 @@ class KeeMeta(BaseMeta, metaclass=KeeMetaMeta):
     KeeNum
       The resolved enumeration member.
     """
-    if cls._holds(identifier):
-      return identifier
-    if isinstance(identifier, str):
-      resolved = cls._resolveFromName(identifier)
-      if resolved is not NotImplemented:
-        return resolved
+    given = type(identifier)
+    if given is str:
+      #  This branch is reached by the following:
+      #  - A plain text, as most identifiers are, which is no member and is
+      #    looked up here without a further call
+      named, key = cls.__named_members__, identifier.lower()
+      if key in named:
+        return named[key]
+    elif given is not int:
+      #  This branch is reached by the following:
+      #  - A member, a value that is neither a plain text nor a plain
+      #    number, and a text of a class based on 'str'
+      if cls._holds(identifier):
+        return identifier
+      if isinstance(identifier, str):
+        resolved = cls._resolveFromName(identifier)
+        if resolved is not NotImplemented:
+          return resolved
     if cls.__custom_resolve__:
       resolved = cls.__class_resolve__(identifier)
       if resolved is not NotImplemented:

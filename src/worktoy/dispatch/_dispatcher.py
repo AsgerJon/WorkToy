@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from ..core import Object
 from ..core.sentinels import ARGS
 from ..utilities import maybe, typeCast, textFmt, bipartiteMatching
+from ..utilities._type_cast import familyConverters
 from ..waitaminute import TypeException, MissingVariable
 from ..waitaminute.desc import ReadOnlyError, ProtectedError, WriteOnceError
 from ..waitaminute.dispatch import DispatchException, DuplicateSignature
@@ -195,6 +196,13 @@ def _castWidening(type_: type, arg: Any) -> Any:
   raise TypeCastException(type_, arg)
 
 
+#  The converters of 'typeCast' for two builtin classes, by the 'id' of the
+#  declared class and that of the class of the argument, or 'None' where no
+#  value converts: with numbers widened only, and with every cast.
+_WIDENING: dict = familyConverters(True)
+_CASTING: dict = familyConverters(False)
+
+
 def _orderByCast(
     declared: tuple,
     args: tuple,
@@ -359,6 +367,8 @@ class Dispatcher(Object):
   __function_kinds__ = None
   #  The dispatcher a read through the class is handed on to.
   __class_dispatcher__ = None
+  #  Whether the signatures are the very ones the namespaces declared.
+  __shares_signatures__: bool = False
 
   # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
   #  GETTERS  # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # # #
@@ -721,7 +731,7 @@ class Dispatcher(Object):
       if distance <= nearest
     }
     memory = _CallMemory(exact, self._getDeclaredTypes())
-    known = memory.known
+    known, missed = memory.known, memory.missed
 
     def exactVariadic(argTypes: tuple) -> Optional[tuple[int, Method]]:
       """The distance and the function of the variadic signature accepting
@@ -811,14 +821,15 @@ class Dispatcher(Object):
             return func, args
       return None
 
-    def matchCasts(args: tuple, cast: Callable) -> Any:
+    def matchCasts(args: tuple, cast: Callable, converters: dict) -> Any:
       """The function, and the arguments in the order it takes them, of
       the registration accepting 'args' when 'cast' is applied to each
       argument that is not an instance: the concrete signatures, then the
       flexible declarations, then the variadic ones, each kind farthest
       class first, and within a class the concrete and flexible ones in
       registration order, the variadic ones most recent first. None when
-      none accepts the call."""
+      none accepts the call. 'converters' holds what 'cast' does for two
+      builtin classes, which a concrete signature looks up."""
       for sig, func in castFuncs:
         types = sig.getRawTypes()
         if len(args) != len(types):
@@ -828,8 +839,18 @@ class Dispatcher(Object):
           if isinstance(arg, type_):
             castArgs.append(arg)
             continue
+          pair = id(type_), id(type(arg))
           try:
-            castedArg = cast(type_, arg)
+            if pair in converters:
+              convert = converters[pair]
+              if convert is None:
+                #  This branch is reached by the following:
+                #  - No value of the class of the argument ever converts to
+                #    the declared class, as a number to a text
+                break
+              castedArg = convert(arg)
+            else:
+              castedArg = cast(type_, arg)
           except (ValueError, TypeError):
             break
           else:
@@ -872,12 +893,12 @@ class Dispatcher(Object):
           return func, castArgs
       return None
 
-    def search(args: tuple, kwargs: dict) -> tuple:
-      """The function taking the call of 'args', and the arguments in the
-      order it takes them, or else the fallback. Raises 'DispatchException'
-      where there is none. What the classes of the arguments alone decide
-      is noted in 'memory'."""
-      if not memory.isMissed(args):
+    def search(args: tuple, kwargs: dict, key: Any) -> tuple:
+      """The function taking the call of 'args', whose classes have the
+      key 'key', and the arguments in the order it takes them, or else the
+      fallback. Raises 'DispatchException' where there is none. What the
+      classes of the arguments alone decide is noted in 'memory'."""
+      if key not in missed:
         argTypes = (*map(type, args),)
         try:
           hit = exactEntries.get(argTypes, None)
@@ -908,8 +929,11 @@ class Dispatcher(Object):
         memory.noteMiss(args)
       #  SLOW, numbers widened only, and then SLOWER, every cast 'typeCast'
       #  allows
-      for cast in (_castWidening, typeCast):
-        found = matchCasts(args, cast)
+      for cast, converters in (
+          (_castWidening, _WIDENING),
+          (typeCast, _CASTING),
+      ):
+        found = matchCasts(args, cast, converters)
         if found is not None:
           return found
       #  FALLBACK
@@ -925,19 +949,20 @@ class Dispatcher(Object):
       #  since every overloaded call comes here.
       count = len(args)
       if count == 2:
-        func = known.get(id(type(args[1])))
+        key = id(type(args[1]))
       elif count == 3:
-        func = known.get((id(type(args[1])), id(type(args[2]))))
+        key = id(type(args[1])), id(type(args[2]))
       elif count:
-        func = known.get(memory.keyOf((*map(type, args[1:]),)))
+        key = memory.keyOf((*map(type, args[1:]),))
       else:
         infoSpec = """%s.%s() missing 1 required positional argument:
         'self'"""
         raise TypeError(textFmt(infoSpec % (owner.__name__, fieldName)))
+      func = known.get(key)
       if func is not None:
         #  FASTEST
         return func(*args, **kwargs)
-      func, callArgs = search(args[1:], kwargs)
+      func, callArgs = search(args[1:], kwargs, key)
       return func(args[0], *callArgs, **kwargs)
 
     if callable(finalizer):
@@ -1289,15 +1314,15 @@ class Dispatcher(Object):
     for existingSig, existingFunc in existing:
       if existingSig == sig:
         raise DuplicateSignature(sig, existingFunc, func)
-    bag = sig.getBag()
     flexPairs = zip(self._getFlexFuncs(), self._getFlexDistances())
     for (flexSig, flexFunc), flexDistance in flexPairs:
       if flexDistance != distance or flexFunc is load:
         continue
-      if flexSig.getBag() == bag:
+      if flexSig.getBag() == sig.getBag():
         raise DuplicateSignature(sig, flexFunc, func)
     self.__sig_funcs__ = [*existing, (sig, load,)]
     self.__sig_distances__ = [*self._getSigDistances(), distance]
+    self.__shares_signatures__ = False
     self.__compiled_func__ = None
     return func
 
@@ -1365,6 +1390,7 @@ class Dispatcher(Object):
         raise DuplicateSignature(sig, existingFunc, func)
     self.__flex_funcs__ = [*existing, (sig, load,)]
     self.__flex_distances__ = [*self._getFlexDistances(), distance]
+    self.__shares_signatures__ = False
     self.__compiled_func__ = None
     return func
 
@@ -1407,6 +1433,7 @@ class Dispatcher(Object):
     load = self._adaptToKind(func)
     self.__variadic_funcs__ = [*existing, (sig, load,)]
     self.__variadic_distances__ = [*self._getVariadicDistances(), distance]
+    self.__shares_signatures__ = False
     self.__compiled_func__ = None
     return func
 
@@ -1770,6 +1797,52 @@ class Dispatcher(Object):
     onClass = self.__class_dispatcher__
     if onClass is not None:
       onClass.swapType(oldType, newType)
+
+  def markShared(self) -> None:
+    """
+    'LoadSpaceHook' registers the very signatures the namespaces hold, and
+    says so once every registration is made, so that nobody goes through
+    them twice; see 'followSwap'. A registration made after that, and a
+    clone, whose signatures are copies, take the mark away again.
+    """
+    self.__shares_signatures__ = True
+
+  def followSwap(self, oldType: type, newType: type) -> None:
+    """
+    A class made late takes the place of its placeholder in the signatures
+    of every namespace naming it, and each dispatcher of each class built
+    on those must then match by it. In a library of many overloads the
+    dispatchers hold each signature many times over, and one gone through
+    already must not be gone through again.
+
+    Implementation
+    --------------
+
+    Where the dispatcher holds the signatures of the namespaces, the class
+    is in them, and only the compiled function is cleared. Any other
+    dispatcher goes through its own with 'swapType'. The dispatcher kept
+    for a read through the class follows as well.
+
+    Parameters
+    ----------
+
+    oldType : type
+      The class standing in.
+
+    newType : type
+      The class to put in its place.
+    """
+    if not self.__shares_signatures__:
+      #  This branch is reached by the following:
+      #  - A clone, as a dataclass takes of an overloaded method
+      #  - A signature was registered by hand
+      #  - The namespace of a project hands out signatures of its own
+      self.swapType(oldType, newType)
+      return
+    self.__compiled_func__ = None
+    onClass = self.__class_dispatcher__
+    if onClass is not None:
+      onClass.followSwap(oldType, newType)
 
   def swapAllTHIS(self, thisType: type) -> None:
     """

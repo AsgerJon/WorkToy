@@ -19,10 +19,10 @@ class ReservedAttributeError(WorkToyException, SyntaxError):
   """
   ReservedAttributeError is raised when an EZData class body binds one
   of the attributes EZData keeps for itself:
-  '__ez_fields__', '__is_frozen__', '__is_ordered__', '__kw_only__' and
-  '__ez_generated__', which EZData sets on every class, and
-  '__key_args__', under which 'Object' keeps the keyword arguments of its
-  constructor. Such a binding would become a field of that name, while
+  '__ez_fields__', '__is_frozen__', '__is_ordered__', '__kw_only__',
+  '__ez_generated__' and '__ez_values__', which EZData sets on every
+  class, and '__key_args__', under which 'Object' keeps the keyword
+  arguments of its constructor. Such a binding would become a field of that name, while
   EZData overwrote the class attribute with its own value:
   '__kw_only__ = True' in a class body would add a field named
   '__kw_only__' and leave the class positional. The options of an EZData

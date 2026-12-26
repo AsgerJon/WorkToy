@@ -35,6 +35,11 @@ if TYPE_CHECKING:  # pragma: no cover, no mutate
   DELATTR: TypeAlias = Callable[..., None]
 
 
+#  A value of one of these cannot change, and a deep copy of it is the value
+#  itself, so instances may share it.
+_UNCHANGING: tuple = (bool, int, float, complex, str, bytes)
+
+
 def _unorderable(self: Any, other: Any) -> Any:
   """
   A dataclass that is not ordered must refuse '<' and its kin as a plain
@@ -690,9 +695,10 @@ class EZHook(AbstractSpaceHook):
     '_standsDown'. Otherwise the phase does four jobs.
 
     1. It records '__ez_fields__' on the class, the ordered mapping from
-       name to 'EZField'. The class keyword arguments are on the class
-       already, at '__keyword_arguments__', where the namespace puts them
-       for every worktoy class.
+       name to 'EZField', and '__ez_values__', which gives the values of
+       an instance in that order; see 'valuesFactory'. The class keyword
+       arguments are on the class already, at '__keyword_arguments__',
+       where the namespace puts them for every worktoy class.
 
     2. It resolves the three options, '__is_frozen__', '__is_ordered__'
        and '__kw_only__', from the class keywords through 'parseKwargs',
@@ -784,6 +790,7 @@ class EZHook(AbstractSpaceHook):
     )
     generated = self._settleOptional(compiledSpace, factories, lookupOrder)
     compiledSpace['__ez_generated__'] = generated
+    compiledSpace['__ez_values__'] = self.valuesFactory(ezFields)
     compiledSpace['__init__'] = self.initFactory(ezFields)
     compiledSpace['__iter__'] = self.iterFactory()
     compiledSpace['__len__'] = self.lenFactory()
@@ -1255,7 +1262,8 @@ class EZHook(AbstractSpaceHook):
     back through an 'EZField'. The recipe still builds a new value at every
     call, through 'EZField._construct', so mutable defaults stay unshared
     and a field type whose constructor returns something that is no
-    instance of it raises 'TypeException'.
+    instance of it raises 'TypeException'. A default that cannot change, as
+    a number, is taken as declared; see '_heldDefault'.
 
     The returned '__init__' assigns the positional arguments to the fields
     in declaration order, unless the class is keyword-only, which raises
@@ -1269,9 +1277,10 @@ class EZHook(AbstractSpaceHook):
 
     The common construction pays for no more than it uses. The three
     passes over the keywords run only when a keyword is given, since each
-    of them does nothing without one. A value whose class is the field
-    type itself is stored as it is, without asking 'castField', which
-    would hand it back unchanged.
+    of them does nothing without one, and the defaults are looked for only
+    when fewer positional arguments than fields are given. A value whose
+    class is the field type itself is stored as it is, without asking
+    'castField', which would hand it back unchanged.
 
     Then '__post_init__' is looked up on 'type(self)' with
     'type.__getattribute__' and called with the instance if a class along
@@ -1306,8 +1315,9 @@ class EZHook(AbstractSpaceHook):
       A 'Callable[..., None]' called as '(self, *args, **kwargs)': the
       '__init__' of the class.
     """
-    specs = []
+    specs, defaults = [], []
     construct = EZField._construct
+    store = object.__setattr__
     for key, field in ezFields.items():
       fieldType = field.fieldType
       posArgs = field.posArgs
@@ -1316,16 +1326,18 @@ class EZHook(AbstractSpaceHook):
       def makeDefault(t=fieldType, n=key, a=posArgs, k=keyArgs) -> Any:
         return construct(t, n, a, k)
 
-      specs.append((key, fieldType, makeDefault))
+      specs.append((key, fieldType))
+      held = cls._heldDefault(fieldType, posArgs, keyArgs)
+      defaults.append((key, held, makeDefault))
     specs = (*specs,)
     fieldCount = len(specs)
-    fieldNames = (*(key for key, _, __ in specs),)
+    fieldNames = (*(key for key, _ in specs),)
     castField = cls.castField
 
     def _assignField(self: Any, key: str, val: Any, type_: type) -> None:
       if type(val) is not type_:
         val = castField(key, val, type_)
-      object.__setattr__(self, key, val)
+      store(self, key, val)
 
     #  The helpers take the keywords of the caller as one argument, and
     #  the receiver of '__init__' is not named 'self': a field named as
@@ -1344,33 +1356,38 @@ class EZHook(AbstractSpaceHook):
           raise RepeatedFieldException(type(self), key)
 
     def _applyKwargs(self: Any, kwargs: dict) -> None:
-      for key, type_, _ in specs:
+      for key, type_ in specs:
         if key in kwargs:
           _assignField(self, key, kwargs[key], type_)
 
-    def _applyArgs(self: Any, *args) -> None:
-      if len(args) > fieldCount:
-        raise ExtraPositionalException(type(self), fieldCount, len(args))
-      for (key, type_, _), arg in zip(specs, args):
-        _assignField(self, key, arg, type_)
-
     def _applyDefaults(self: Any) -> None:
       values = self.__dict__
-      for key, _, makeDefault in specs:
-        if key not in values:
-          object.__setattr__(self, key, makeDefault())
+      for key, held, makeDefault in defaults:
+        if key in values:
+          continue
+        if held:
+          store(self, key, held[0])
+        else:
+          store(self, key, makeDefault())
 
     def __init__(__ez_self__: Any, *args, **kwargs) -> None:
-      self = __ez_self__
-      if not self.__kw_only__:
-        _applyArgs(self, *args)
-      elif args:
-        raise KwargsOnlyException(type(self), len(args))
+      self, argCount = __ez_self__, len(args)
+      if self.__kw_only__:
+        if args:
+          raise KwargsOnlyException(type(self), argCount)
+      elif argCount > fieldCount:
+        raise ExtraPositionalException(type(self), fieldCount, argCount)
+      #  Written out, since every row of a table comes here.
+      for (key, type_), val in zip(specs, args):
+        if type(val) is not type_:
+          val = castField(key, val, type_)
+        store(self, key, val)
       if kwargs:
         _refuseUnknown(self, kwargs)
-        _refuseRepeated(self, len(args), kwargs)
+        _refuseRepeated(self, argCount, kwargs)
         _applyKwargs(self, kwargs)
-      _applyDefaults(self)
+      if argCount < fieldCount:
+        _applyDefaults(self)
       try:
         postInit = type.__getattribute__(type(self), '__post_init__')
       except AttributeError:
@@ -1388,6 +1405,87 @@ class EZHook(AbstractSpaceHook):
       postInit(self)
 
     return __init__
+
+  @staticmethod
+  def _heldDefault(fieldType: type, posArgs: tuple, keyArgs: dict) -> tuple:
+    """
+    Every instance needs a default no other instance can change, which a
+    number or a text is by itself, and most defaults are one.
+
+    Implementation
+    --------------
+
+    A lone positional argument that is of the field type itself, where that
+    is one of '_UNCHANGING', is the default. The classes are compared by
+    identity.
+
+    Parameters
+    ----------
+
+    fieldType : type
+      The field type.
+
+    posArgs : tuple
+      The positional arguments of the declaration.
+
+    keyArgs : dict
+      The keyword arguments of the declaration.
+
+    Returns
+    -------
+
+    tuple
+      The default alone, or an empty tuple where it has to be built.
+    """
+    if len(posArgs) != 1 or keyArgs or type(posArgs[0]) is not fieldType:
+      return ()
+    if any(fieldType is unchanging for unchanging in _UNCHANGING):
+      return posArgs
+    return ()
+
+  @classmethod
+  def valuesFactory(cls, ezFields: dict[str, EZField]) -> staticmethod:
+    """
+    Comparing, ordering and hashing instances all read every value, and a
+    program sorting or grouping many rows does little else. The values must
+    be had in one step. A project may write the iteration of its
+    dataclasses its own way, with an 'iterFactory' in a subclass of the
+    hook, and the three then go by what it yields.
+
+    Implementation
+    --------------
+
+    'operator.attrgetter' reads several attributes at once and gives them
+    as a tuple. It takes a name with a dot in it for a path and gives a
+    lone value bare, so for such a name, which a class built from a
+    dictionary may have, and for fewer than two fields the attributes are
+    read one by one. It stands on the class as a 'staticmethod', so that it
+    is not bound to the instance it is read from.
+
+    Parameters
+    ----------
+
+    ezFields : dict[str, EZField]
+      The fields of the class, own and inherited, in declaration order.
+
+    Returns
+    -------
+
+    staticmethod
+      Called as '(instance)': the tuple of its values.
+    """
+    names = (*ezFields,)
+    if cls.iterFactory.__func__ is not EZHook.iterFactory.__func__:
+      #  This branch is reached by the following:
+      #  - A project writes the iteration of its dataclasses its own way
+      return staticmethod(tuple)
+    if len(names) > 1 and not any('.' in name for name in names):
+      return staticmethod(operator.attrgetter(*names))
+
+    def values(instance: Any) -> tuple:
+      return (*[getattr(instance, name) for name in names],)
+
+    return staticmethod(values)
 
   @classmethod
   def iterFactory(cls, ) -> ITER:
@@ -1629,9 +1727,10 @@ class EZHook(AbstractSpaceHook):
 
     The returned '__eq__' answers 'NotImplemented' when the class of
     'other' was built by no metaclass of this kind, and 'False' when it is
-    another class that is not congruent. 'isCongruent' is asked only when
-    the classes differ: two instances of one class are congruent by
-    definition. Otherwise the tuples of the values are compared.
+    another class that is not congruent. Both are asked only when the
+    classes differ: two instances of one class are congruent by
+    definition. Otherwise the tuples of the values, which
+    '__ez_values__' gives, are compared.
 
     Returns
     -------
@@ -1642,13 +1741,13 @@ class EZHook(AbstractSpaceHook):
 
     def __eq__(self: Any, other: Any) -> bool:
       selfCls, otherCls = type(self), type(other)
-      if not isinstance(otherCls, type(selfCls)):
-        return NotImplemented
       if otherCls is not selfCls:
+        if not isinstance(otherCls, type(selfCls)):
+          return NotImplemented
         if not selfCls.isCongruent(otherCls):
           return False
-      selfValues = (*self,)
-      otherValues = (*other,)
+      selfValues = self.__ez_values__(self)
+      otherValues = other.__ez_values__(other)
       return True if selfValues == otherValues else False
 
     return __eq__
@@ -1674,7 +1773,7 @@ class EZHook(AbstractSpaceHook):
     """
 
     def __hash__(self: Any) -> int:
-      return hash((*self,))
+      return hash(self.__ez_values__(self))
 
     return __hash__
 
@@ -1710,8 +1809,8 @@ class EZHook(AbstractSpaceHook):
     def __ordering__(self: Any, other: Any) -> bool:
       if type(other) is not type(self):
         return NotImplemented
-      selfValues = (*self,)
-      otherValues = (*other,)
+      selfValues = self.__ez_values__(self)
+      otherValues = other.__ez_values__(other)
       return True if op(selfValues, otherValues) else False
 
     __ordering__.__name__ = '__%s__' % op.__name__

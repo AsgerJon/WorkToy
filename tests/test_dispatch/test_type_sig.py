@@ -70,6 +70,22 @@ class TestTypeSig(DispatchTest):
     self.assertNotEqual(TypeSig(One), TypeSig(Two))
     self.assertNotEqual(TypeSig(int, One), TypeSig(int, Two))
     self.assertEqual(TypeSig(int, One), TypeSig(int, One))
+    for entries in ((int, One), (int, ARGS[One])):
+      unnamed = TypeSig(*entries)
+      before = unnamed.getRawTypes()
+      unnamed.swapType(Two, str)
+      self.assertIs(unnamed.getRawTypes(), before)
+    swapped = TypeSig(One, Two, ARGS[One])
+    swapped.swapType(Two, str)
+    first, second, tail = swapped.getRawTypes()
+    self.assertIs(first, One)
+    self.assertIs(second, str)
+    self.assertIs(tail.__inner_type__, One)
+    placedAt = TypeSig(THIS, float)
+    placedAt.swapTHIS(One)
+    placedAt.swapType(float, bool)
+    self.assertIs(placedAt.getDeclaredTypes()[0], THIS)
+    self.assertIs(placedAt.getRawTypes()[0], One)
     self.assertNotIn(Two, TypeSig(int, One))
     self.assertIn(One, TypeSig(int, One))
     self.assertIs(TypeSig.starARGS(One)[0], One)
@@ -125,6 +141,36 @@ class TestTypeSig(DispatchTest):
     sig.restoreTHIS()
     self.assertEqual(sig.getRawTypes(), (THIS, int, ARGS[THIS]))
     self.assertEqual(hash(sig), before)
+
+  def test_swap_of_a_class_not_named(self) -> None:
+    for entries in ((int, str), (), (int, ARGS[str])):
+      with self.subTest(entries=entries):
+        sig = TypeSig(*entries)
+        before = sig.getRawTypes()
+        sig.swapType(float, bool)
+        self.assertIs(sig.getRawTypes(), before)
+        self.assertIs(sig.getDeclaredTypes(), before)
+
+  def test_swap_of_a_class_named(self) -> None:
+    for entries, expected in (
+        ((float, int), (bool, int)),
+        ((int, ARGS[float]), (int, ARGS[bool])),
+        ((ARGS[float], int), (ARGS[bool], int)),
+        ((float, ARGS[int]), (bool, ARGS[int])),
+    ):
+      with self.subTest(entries=entries):
+        sig = TypeSig(*entries)
+        sig.swapType(float, bool)
+        self.assertEqual(sig.getRawTypes(), expected)
+        self.assertEqual(sig.getDeclaredTypes(), expected)
+    placed = TypeSig(THIS, float)
+    placed.swapTHIS(str)
+    placed.swapType(float, bool)
+    self.assertEqual(placed.getRawTypes(), (str, bool))
+    self.assertEqual(placed.getDeclaredTypes(), (THIS, bool))
+    placed.swapType(str, int)
+    self.assertEqual(placed.getRawTypes(), (int, bool))
+    self.assertEqual(placed.getDeclaredTypes(), (THIS, bool))
 
   def test_bag_ignores_order(self) -> None:
     self.assertEqual(TypeSig(int, int, str).getBag(),

@@ -50,14 +50,16 @@ class BaseObject(Object, metaclass=BaseMeta):
   """
 
   def __init__(self, *args, **kwargs) -> None:
-    cls = type(self)
-    ownInit = cls.__init__ is not BaseObject.__init__
-    ownNew = cls.__new__ is not object.__new__
-    if (args or kwargs) and not (ownInit or ownNew):
-      infoSpec = """%s() takes no arguments"""
-      raise TypeError(infoSpec % cls.__name__)
-    if (args or kwargs) and not ownInit:
-      self._refuseVanishing()
+    if args or kwargs:
+      #  Most objects are made without arguments, and none can then be lost.
+      cls = type(self)
+      ownInit = cls.__init__ is not BaseObject.__init__
+      ownNew = cls.__new__ is not object.__new__
+      if not (ownInit or ownNew):
+        infoSpec = """%s() takes no arguments"""
+        raise TypeError(infoSpec % cls.__name__)
+      if not ownInit:
+        self._refuseVanishing()
     Object.__init__(self, *args, **kwargs)
 
   def _refuseVanishing(self) -> None:
