@@ -4,7 +4,7 @@ This changelog covers stable releases. Development ('-dev') and release
 candidate ('-rc') builds are not logged on their own; their changes are
 rolled into the release they lead up to.
 
-## [1.3.0] - 2026 December 25
+## [1.3.0] - 2026 December 26
 
 This release adds abstract classes. A class based on the new
 `ABCObject` declares methods with `@abstract`, the classes based on it
@@ -135,10 +135,10 @@ stands in a class body for a class of that name made later:
   `graph.py` or a package with a file `_node.py`. Two packages may each
   have a `Node`: `WAIT['graph.Node']` names the one of `graph` alone,
   where `WAIT['Node']` would match both. Two classes of one name in one
-  package are told apart by the file, as in `WAIT['graph._node.Node']`. A class going by the dotted late
-  name `Qt3DInput.QMouseEvent` is matched by that name, never by
-  `WAIT['QMouseEvent']`, so it stands beside a class going by
-  `QMouseEvent` in another module.
+  package are told apart by the file, as in `WAIT['graph._node.Node']`. A
+  class going by the dotted late name `Qt3DInput.QMouseEvent` is matched
+  by that name, never by `WAIT['QMouseEvent']`, so it stands beside a
+  class going by `QMouseEvent` in another module.
 - Until the class is made, a signature naming the placeholder takes no
   call, since nothing can be an object of a class that does not exist.
 - As the class is made, it takes the place of the placeholder in every

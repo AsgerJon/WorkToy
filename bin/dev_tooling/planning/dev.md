@@ -1,6 +1,6 @@
 # Planned work: `DEV`
 
-Brought up to date: 2026-12-25.
+Brought up to date: 2026-12-26.
 
 The items of planned work that stand at `DEV`: published in a dev build.
 
@@ -103,6 +103,11 @@ under overloads, 'Let a signature name a class made later', added on
     against `1.3.0-dev10`: all 1956 files pass, and a start with seven
     classes of QtWidgets takes 0.49 s where it took 0.58 with
     `1.3.0-dev7`. Six more items on speed joined, at UNDERWAY.
+  - 2026-12-26 DEV. `1.3.0-dev12` was published by `minor-dev` with those
+    six and with `WAIT` finding a class by its package, in the item under
+    overloads. Checked from PyPI: the hashes, the files against the tree,
+    all tests, the design tests and the manual against the wheel on every
+    Python from 3.7 to 3.15, and a plain install on 3.15 and 3.7.
 
 ## Overloads
 
@@ -161,7 +166,8 @@ hooks more on `BaseSpace`.
     import Mercedes` gives. It had matched the end of the file alone, so
     in a package of one class per file it matched nothing, and the
     signature waited for ever. It matches by any package holding the file
-    now, tests first, swept. It goes out with the next dev build.
+    now, tests first, swept. The manual, the promises and the refusals in
+    `design` say so. Published in `1.3.0-dev12`.
 
 ## Abstract classes
 
@@ -206,8 +212,8 @@ cannot ask for, since such a name finds a dispatcher in every class.
     namespace of an abstract class, and `__declaring_class__`.
   - 2026-11-22 DEV. Published in `1.3.0-dev0`.
   - 2026-11-22 DEV. `ABCObject` added on the author's word, the base of
-    the classes `ABCMeta` builds, as `BaseObject` is of the others. It
-    is in the tree and goes out with the next dev build.
+    the classes `ABCMeta` builds, as `BaseObject` is of the others.
+    Published in `1.3.0-dev1` the same day.
 
 ## keenum
 
@@ -427,3 +433,127 @@ it since 1.2.0.
     on the author's word, tests first. The first read was part of this item
     and is left as it is, on his word.
   - 2026-12-25 DEV. Published in `1.3.0-dev10`.
+
+---
+
+### Read the values of a dataclass in one step
+
+Comparing, ordering and hashing an `EZData` instance went through its
+iteration, one value at a time, and a default was built anew where
+nothing could change it. `a == b` takes 0.34 us where it took 1.26, a
+hash 0.20 where it took 0.61, and an instance of three defaults 1.3
+where it took 2.3. A project writing the iteration of its dataclasses
+its own way is followed as before.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-26 UNDERWAY. Found and prototyped in the third search, on
+    2026-12-25, and built on the author's word, tests first.
+  - 2026-12-26 DEV. Published in `1.3.0-dev12`.
+
+---
+
+### Look up the cast of an overloaded call
+
+An overloaded call given an `int` where `float` is declared tried each
+declaration in turn, and each refusal was an exception. The converter
+for two builtin classes is looked up, and a pair that never converts is
+passed over. Such a call takes 1.4 us where it took 2.0, and one with two
+of them 2.0 where it took 3.1.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-26 UNDERWAY. Found and prototyped in the third search, on
+    2026-12-25, and built on the author's word, tests first.
+  - 2026-12-26 DEV. Published in `1.3.0-dev12`.
+
+---
+
+### Go through a signature once as a late class is made
+
+When a class named by a `WAIT` is made, every dispatcher of every class
+built on a waiting one went through signatures its namespace had gone
+through already. The 148 classes of a stand-in library are made in
+218 ms where they took 284. A dispatcher holding signatures of its own,
+as a copy does, is gone through as before.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-26 UNDERWAY. Found and prototyped in the third search, on
+    2026-12-25, and built on the author's word, tests first.
+  - 2026-12-26 DEV. Published in `1.3.0-dev12`.
+
+---
+
+### Load enumerations and dataclasses at first use
+
+`import worktoy` loaded `keenum`, `ezdata` and their exceptions in every
+program. They are loaded when a program first uses them, as `work_test`
+is, and the import takes 49 ms where it took 65.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-26 UNDERWAY. Found and prototyped in the third search, on
+    2026-12-25, and built on the author's word, tests first.
+  - 2026-12-26 DEV. Published in `1.3.0-dev12`.
+
+---
+
+### Find a member of an enumeration by its name in one step
+
+`Color['GREEN']` asked first whether the text is a member. It takes
+0.36 us where it took 0.70.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-12-26 UNDERWAY. Found and prototyped in the third search, on
+    2026-12-25, and built on the author's word, tests first.
+  - 2026-12-26 DEV. Published in `1.3.0-dev12`.
+
+---
+
+### Optimize instance creation
+
+`BaseObject()` took 1244 ns, where an object of a plain class takes 65.
+What became of the arguments was asked for every object. It is asked
+only where arguments are given now, and an object without any takes
+about 900.
+
+- Status: DEV
+- Level: micro
+- Scale: small
+- Release: 1.3.0
+- Next: it moves with the release
+- History:
+  - 2026-11-09 CONCEPTION. Measured for the plan of the 1.2 line.
+  - 2026-11-12 CONCEPTION. Measured again, three times slower.
+  - 2026-12-25 CONCEPTION. An object without arguments takes 1165 ns,
+    and 914 in the prototype of that day, which looks at the arguments
+    first.
+  - 2026-12-26 UNDERWAY. Built on the author's word, tests first: the
+    questions about lost arguments are asked only where arguments are
+    given, and an object without any takes about 900 ns. What is left was
+    measured step by step: about 320 ns go into `Object.__init__`, which
+    keeps the arguments, 240 into the call through the metaclass and 160
+    into Python's own.
+  - 2026-12-26 DEV. Published in `1.3.0-dev12`.

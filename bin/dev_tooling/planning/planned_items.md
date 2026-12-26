@@ -1,6 +1,6 @@
 # Planned work on worktoy
 
-Brought up to date: 2026-12-25.
+Brought up to date: 2026-12-26.
 
 Every piece of planned work is an item, from the first idea until it is
 released or rejected, and so is every release. The items are written by
@@ -18,8 +18,8 @@ file of the new one.
 | `REJECTED` | [rejected.md](rejected.md) | 1 |
 | `PENDING` | [pending.md](pending.md) | 6 |
 | `READY` | [ready.md](ready.md) | 1 |
-| `UNDERWAY` | [underway.md](underway.md) | 6 |
-| `DEV` | [dev.md](dev.md) | 12 |
+| `UNDERWAY` | [underway.md](underway.md) | 0 |
+| `DEV` | [dev.md](dev.md) | 18 |
 | `RC` | [rc.md](rc.md) | 0 |
 | `LTS` | [lts.md](lts.md) | 5 |
 
@@ -56,7 +56,7 @@ Items: 1 at `LTS`.
 
 The next minor release, which the author proposed on 2026-11-22 for
 abstract classes. `1.3.0-dev0` was published on 2026-11-22 and the
-newest build, `1.3.0-dev7`, on 2026-12-25. The level of the cycle is
+newest build, `1.3.0-dev12`, on 2026-12-26. The level of the cycle is
 locked at minor.
 
 Items: 1 at `DEV`.
@@ -83,7 +83,7 @@ Measured on 2026-11-12 with Python 3.15:
 | overloaded call         |        30 ns |  937 ns |
 | instance made           |        65 ns | 1244 ns |
 
-Items: 3 at `CONCEPTION`, 6 at `UNDERWAY`, 8 at `DEV`.
+Items: 3 at `CONCEPTION`, 14 at `DEV`.
 
 ### Warnings, deprecations and the next major version
 
